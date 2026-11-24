@@ -5,6 +5,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { addSyllabus, useHistory } from "@/lib/history";
 
 const MAX_BYTES = 4 * 1024 * 1024; // keep in sync with the server limit in api/topics/route.js
 
@@ -14,6 +16,7 @@ export default function UploadPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter(); // lets us move to another page in code
+  const history = useHistory(); // null until the browser has loaded it
 
   function handleFileChange(event) {
     setError("");
@@ -56,12 +59,9 @@ export default function UploadPage() {
         return;
       }
 
-      // No database: keep the result in sessionStorage (this browser tab only, cleared on close).
-      sessionStorage.setItem(
-        "syllabus",
-        JSON.stringify({ course: data.course, topics: data.topics, fileName: file.name })
-      );
-      router.push("/topics");
+      // No database: save it in this browser's history (localStorage), then open it.
+      const id = addSyllabus({ course: data.course, topics: data.topics, fileName: file.name });
+      router.push(`/topics?s=${encodeURIComponent(id)}`);
     } catch {
       setError("Couldn't reach the server. Check your internet connection and try again.");
     } finally {
@@ -107,6 +107,28 @@ export default function UploadPage() {
           </p>
         )}
       </form>
+
+      {/* Recently uploaded syllabi, so students can jump straight back in. */}
+      {history && history.syllabi.length > 0 && (
+        <section className="recent">
+          <div className="row-between">
+            <h2>Continue where you left off</h2>
+            <Link href="/history">See all history →</Link>
+          </div>
+          <ul className="history-list">
+            {history.syllabi.slice(0, 3).map((s) => (
+              <li key={s.id}>
+                <Link href={`/topics?s=${encodeURIComponent(s.id)}`} className="history-item">
+                  <span className="topic-title">{s.course || s.fileName || "Untitled syllabus"}</span>
+                  <span className="topic-summary">
+                    {s.topics.length} topics · {Object.keys(s.lessons).length} lessons saved
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

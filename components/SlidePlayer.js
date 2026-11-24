@@ -1,12 +1,21 @@
 "use client";
-// components/SlidePlayer.js — the "video": shows one slide at a time and reads its
+// components/SlidePlayer.js — the "video": shows one whiteboard slide at a time and reads its
 // narration aloud with the browser's built-in voice (the Web Speech API, speechSynthesis).
 // It lives in components/ because it's a reusable building block, not a page of its own.
+//
+// Timing rules:
+//  • The narration is spoken one sentence at a time. As each sentence starts, the whiteboard
+//    draws the matching share of the slide (title → icons → bullets → caption).
+//  • We move to the next slide only when BOTH the narration and the drawing have finished.
+//  • Changing speed or voice does NOT restart anything: it applies from the next sentence.
+//  • Pause then Play continues from the sentence you paused on (not the start of the slide).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import WhiteboardSlide, { buildSteps } from "./Whiteboard";
 
 const RATES = [0.75, 1, 1.25, 1.5];
+const PAUSE_AFTER_SLIDE_MS = 700; // a short breath on the finished board before moving on
+const MAX_WAIT_FOR_DRAWING_MS = 12000; // safety net only if the drawing gets stuck (e.g. hidden tab)
 
 // Asks "does this browser have speech?" in a way that is safe during server rendering.
 // On the server the answer is null ("don't know yet"); in the browser it's true/false.
@@ -50,7 +59,8 @@ function voiceScore(voice) {
 // Chrome cuts off utterances longer than ~15 seconds, so we speak one sentence at a time.
 function splitIntoSentences(text) {
   const parts = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
-  return parts.map((s) => s.trim()).filter(Boolean);
+  const sentences = parts.map((s) => s.trim()).filter(Boolean);
+  return sentences.length ? sentences : [text];
 }
 
 // Small helpers for localStorage, which can throw in private windows: never let it crash us.
@@ -61,23 +71,36 @@ function saveSetting(key, value) {
   try { localStorage.setItem(key, value); } catch { /* ignore */ }
 }
 
-export default function SlidePlayer({ slides }) {
+/**
+ * props.slides         the lesson: [{ title, bullets, narration, icons, highlight }]
+ * props.initialIndex   which slide to open on (e.g. where you stopped last time)
+ * props.onSlideChange  called with the slide number whenever it changes (saves progress)
+ */
+export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange }) {
   const supported = useSpeechSupported();
-  const [index, setIndex] = useState(0); // which slide is showing
+  const reducedMotion = useReducedMotion();
+  const [index, setIndex] = useState(() => Math.max(0, Math.min(slides.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false); // is narration running?
   const [finished, setFinished] = useState(false); // reached the end?
   const [voices, setVoices] = useState([]);
-  const [voiceURI, setVoiceURI] = useState("");
+  const [voiceURI, setVoiceURI] = useState(""); // "" = Auto (best available)
   const [rate, setRate] = useState(1);
   const [speechError, setSpeechError] = useState("");
   // Which sentence of which slide is being spoken: drives how much of the board is drawn.
   const [spoken, setSpoken] = useState(null); // { slide, sentence, total }
-  const reducedMotion = useReducedMotion();
 
-  // A "ref" is a value that survives redraws but doesn't cause one when changed.
-  // Every time we start speaking we bump this number; callbacks from an OLD run see the
-  // number has changed and do nothing. This stops a cancelled slide from skipping ahead.
-  const runIdRef = useRef(0);
+  // "Refs" hold values that survive redraws WITHOUT causing one, and that callbacks can read
+  // at any moment. They are the key to not restarting the narration when settings change.
+  const runIdRef = useRef(0); // bumped on every (re)start; old callbacks see a mismatch and stop
+  const sentenceRef = useRef({ slide: -1, sentence: 0 }); // where to (re)start speaking
+  const rateRef = useRef(1);
+  const voiceRef = useRef(null);
+  const playingRef = useRef(false);
+  const indexRef = useRef(index);
+  const narrationDoneRef = useRef(-1); // slide number whose narration has finished
+  const boardDoneRef = useRef(-1); // slide number whose drawing has finished
+  const advanceTimerRef = useRef(null);
+  const reducedMotionRef = useRef(false);
 
   const slide = slides[index];
   const isLast = index === slides.length - 1;
@@ -89,6 +112,24 @@ export default function SlidePlayer({ slides }) {
     return best;
   }, [voices]);
   const activeVoiceURI = voiceURI || bestVoice?.voiceURI || "";
+
+  // Keep the refs in step with the latest state (read by the speech callbacks).
+  useEffect(() => {
+    playingRef.current = playing;
+    reducedMotionRef.current = reducedMotion;
+    indexRef.current = index;
+    rateRef.current = rate;
+    voiceRef.current = voices.find((v) => v.voiceURI === activeVoiceURI) || null;
+  }, [playing, index, rate, voices, activeVoiceURI, reducedMotion]);
+
+  // Report slide changes (the topic page saves them as "continue from slide N").
+  const onSlideChangeRef = useRef(onSlideChange);
+  useEffect(() => {
+    onSlideChangeRef.current = onSlideChange;
+  });
+  useEffect(() => {
+    onSlideChangeRef.current?.(index);
+  }, [index]);
 
   // 1) Load the list of voices. Browsers fill it in asynchronously, so listen for changes.
   useEffect(() => {
@@ -112,48 +153,87 @@ export default function SlidePlayer({ slides }) {
     return () => synth.removeEventListener("voiceschanged", loadVoices);
   }, [supported]);
 
-  // 2) The narrator. Runs whenever the slide, play state, voice or speed changes.
+  // Moves on once BOTH the narration and the drawing of a slide are finished.
+  const tryAdvance = useCallback(
+    (slideIdx) => {
+      if (!playingRef.current || indexRef.current !== slideIdx) return;
+      if (narrationDoneRef.current !== slideIdx) return; // still talking
+      clearTimeout(advanceTimerRef.current);
+      const go = () => {
+        if (!playingRef.current || indexRef.current !== slideIdx) return;
+        if (narrationDoneRef.current !== slideIdx) return; // already moved on
+        narrationDoneRef.current = -1;
+        boardDoneRef.current = -1;
+        if (slideIdx >= slides.length - 1) {
+          setPlaying(false);
+          setFinished(true);
+        } else {
+          sentenceRef.current = { slide: slideIdx + 1, sentence: 0 };
+          setSpoken(null);
+          setIndex(slideIdx + 1);
+        }
+      };
+      // Drawing done too (or no animation at all) → short pause, then next.
+      // Otherwise wait for the drawing to report back, with a safety limit.
+      const boardDone = reducedMotionRef.current || boardDoneRef.current === slideIdx;
+      advanceTimerRef.current = setTimeout(go, boardDone ? PAUSE_AFTER_SLIDE_MS : MAX_WAIT_FOR_DRAWING_MS);
+    },
+    [slides.length]
+  );
+
+  // Called by the whiteboard when everything on the slide is drawn.
+  const handleBoardDone = useCallback(
+    (slideIdx) => {
+      boardDoneRef.current = slideIdx;
+      tryAdvance(slideIdx);
+    },
+    [tryAdvance]
+  );
+
+  // 2) The narrator. Re-runs ONLY when play/pause or the slide changes — not for speed/voice.
   useEffect(() => {
     if (!playing || !supported) return;
     const synth = window.speechSynthesis;
     const runId = ++runIdRef.current;
-    const voice = voices.find((v) => v.voiceURI === activeVoiceURI) || null;
     const sentences = splitIntoSentences(slide.narration);
-    let next = 0;
+    const total = sentences.length;
+    // Continue from the sentence we were on (after a pause), or start at the beginning.
+    // (sentence === total means "already finished": resuming then just waits for the drawing.)
+    let next =
+      sentenceRef.current.slide === index ? Math.min(sentenceRef.current.sentence, total) : 0;
+    narrationDoneRef.current = -1;
 
     function speakNextSentence() {
       if (runId !== runIdRef.current) return; // an older run: ignore
-      if (next >= sentences.length) {
-        // Narration for this slide is done: move on, or stop at the end.
-        if (isLast) {
-          setPlaying(false);
-          setFinished(true);
-        } else {
-          setIndex((i) => i + 1); // this re-runs the effect, which speaks the next slide
-        }
+      if (next >= total) {
+        // Narration done: reveal everything that's left, then advance when drawing finishes.
+        setSpoken({ slide: index, sentence: total - 1, total });
+        sentenceRef.current = { slide: index, sentence: total }; // a pause now won't repeat anything
+        narrationDoneRef.current = index;
+        tryAdvance(index);
         return;
       }
-      const sentence = next;
-      const utterance = new SpeechSynthesisUtterance(sentences[next++]);
-      // When a sentence starts being spoken, let the whiteboard draw the matching part.
-      utterance.onstart = () => {
-        if (runId === runIdRef.current) setSpoken({ slide: index, sentence, total: sentences.length });
-      };
+      const sentence = next++;
+      sentenceRef.current = { slide: index, sentence }; // a pause will resume from here
+      const utterance = new SpeechSynthesisUtterance(sentences[sentence]);
+      // Read the CURRENT voice and speed from refs, so changes apply from this sentence on.
+      const voice = voiceRef.current;
       if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang;
       }
-      utterance.rate = rate;
+      utterance.rate = rateRef.current;
+      // When a sentence starts being spoken, the whiteboard draws the matching part.
+      utterance.onstart = () => {
+        if (runId === runIdRef.current) setSpoken({ slide: index, sentence, total });
+      };
       utterance.onend = () => {
+        if (runId !== runIdRef.current) return;
         // Some browsers skip "onstart"; make sure this sentence's drawing is revealed anyway.
-        if (runId === runIdRef.current) {
-          setSpoken((prev) =>
-            prev && prev.slide === index && prev.sentence >= sentence
-              ? prev
-              : { slide: index, sentence, total: sentences.length }
-          );
-        }
-        speakNextSentence(); // then speak the next sentence
+        setSpoken((prev) =>
+          prev && prev.slide === index && prev.sentence >= sentence ? prev : { slide: index, sentence, total }
+        );
+        speakNextSentence();
       };
       utterance.onerror = (event) => {
         if (runId !== runIdRef.current) return;
@@ -174,14 +254,15 @@ export default function SlidePlayer({ slides }) {
     synth.resume(); // un-stick Chrome if it was left in a paused state
     speakNextSentence();
 
-    // Cleanup: runs before the next run, and when the player is hidden or removed
-    // (e.g. you navigate to another page). Without it, the voice would keep talking.
+    // Cleanup: runs on pause, slide change, or leaving the page. Without it, the voice would
+    // keep talking after you navigate away.
     return () => {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- bumping the counter is the point: it invalidates this run
       runIdRef.current++;
+      clearTimeout(advanceTimerRef.current);
       synth.cancel();
     };
-  }, [playing, supported, index, activeVoiceURI, rate, voices, slide, isLast]);
+  }, [playing, supported, index, slide, tryAdvance]);
 
   // 3) Stop talking if the tab is closed or reloaded.
   useEffect(() => {
@@ -191,10 +272,16 @@ export default function SlidePlayer({ slides }) {
     return () => window.removeEventListener("pagehide", stop);
   }, [supported]);
 
-  // useCallback keeps the same function between redraws (needed by the keyboard effect below).
+  // Jump to a slide (Previous/Next buttons, arrow keys). Narration restarts at its first sentence.
   const goTo = useCallback(
     (newIndex) => {
-      setIndex(Math.max(0, Math.min(slides.length - 1, newIndex)));
+      const target = Math.max(0, Math.min(slides.length - 1, newIndex));
+      if (target === indexRef.current) return;
+      sentenceRef.current = { slide: target, sentence: 0 };
+      narrationDoneRef.current = -1;
+      boardDoneRef.current = -1;
+      setSpoken(null);
+      setIndex(target);
       setFinished(false);
     },
     [slides.length]
@@ -204,13 +291,15 @@ export default function SlidePlayer({ slides }) {
     setSpeechError("");
     if (finished) {
       // At the end, "Play" means start again from the first slide.
+      sentenceRef.current = { slide: 0, sentence: 0 };
+      narrationDoneRef.current = -1;
+      boardDoneRef.current = -1;
+      setSpoken(null);
       setIndex(0);
       setFinished(false);
       setPlaying(true);
       return;
     }
-    // Pause = stop speaking. Resume = re-read the current slide from its start.
-    // (speechSynthesis.pause()/resume() are unreliable across browsers, so we avoid them.)
     setPlaying((p) => !p);
   }, [finished]);
 
@@ -218,7 +307,7 @@ export default function SlidePlayer({ slides }) {
   useEffect(() => {
     function onKey(event) {
       const tag = event.target?.tagName;
-      if (tag === "SELECT" || tag === "INPUT" || tag === "BUTTON") return; // don't hijack controls
+      if (tag === "SELECT" || tag === "INPUT" || tag === "BUTTON" || tag === "A") return; // don't hijack controls
       if (event.key === "ArrowRight") goTo(index + 1);
       else if (event.key === "ArrowLeft") goTo(index - 1);
       else if (event.key === " " && supported) {
@@ -256,13 +345,15 @@ export default function SlidePlayer({ slides }) {
       {/* aria-live tells screen readers to announce the new slide when it changes.
           All AI text is rendered as plain React text, so it can never run as code. */}
       <section aria-live="polite" aria-label={slide.title}>
-        {/* A new "key" makes React start a fresh board: on a new slide, and when switching
-            between animated (playing) and finished (paused) views. */}
+        {/* key = slide number: a new slide gets a fresh board. Pausing does NOT reset it. */}
         <WhiteboardSlide
-          key={`${index}-${instant ? "still" : "draw"}`}
+          key={index}
           slide={slide}
+          slideIndex={index}
           revealTarget={revealTarget}
           instant={instant}
+          speed={rate}
+          onAllDone={handleBoardDone}
         />
       </section>
 
@@ -303,9 +394,7 @@ export default function SlidePlayer({ slides }) {
                 saveSetting("voiceURI", e.target.value);
               }}
             >
-              <option value="">
-                Auto{bestVoice ? ` — ${bestVoice.name}` : ""}
-              </option>
+              <option value="">Auto{bestVoice ? ` — ${bestVoice.name}` : ""}</option>
               {voices.map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
                   {v.name} ({v.lang})
@@ -329,6 +418,7 @@ export default function SlidePlayer({ slides }) {
               ))}
             </select>
           </label>
+          <span className="tip">Voice and speed changes apply from the next sentence.</span>
         </div>
       )}
 

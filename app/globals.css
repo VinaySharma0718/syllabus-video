@@ -34,7 +34,11 @@ body {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
 }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; }
+.site-nav { display: flex; gap: 16px; }
+.site-nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+.site-nav a:hover { color: var(--text); }
 
 .container {
   max-width: 900px;
@@ -240,4 +244,43 @@ h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.2; margin: 0 0 8px; }
 
 @media (max-width: 520px) {
   .wb-board { min-height: 420px; }
+}
+
+/* ---------- History & navigation ---------- */
+.recent { margin-top: 32px; }
+.recent h2 { font-size: 1.2rem; margin: 0; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.row-between a, .card a:not(.btn) { color: var(--accent); }
+.history-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.history-row { display: flex; gap: 10px; align-items: stretch; }
+.history-row .history-item { flex: 1; min-width: 0; }
+.history-item {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  color: var(--text);
+  text-decoration: none;
+}
+.history-item:hover { border-color: var(--accent); }
+.history-item .topic-summary { overflow-wrap: anywhere; }
+a.topic-item { text-decoration: none; }
+.btn-danger { color: var(--danger); }
+.btn-danger:hover { border-color: var(--danger); }
+.badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #1d3b2a;
+  color: #8ee3a8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.breadcrumb { color: var(--muted); font-size: 0.9rem; margin: 0 0 4px; }
+.topic-nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+@media (max-width: 520px) {
+  .history-row { flex-direction: column; }
 }

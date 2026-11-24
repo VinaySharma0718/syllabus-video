@@ -23,6 +23,10 @@ export default function RootLayout({ children }) {
           <Link href="/" className="brand">
             🎓 Syllabus Video
           </Link>
+          <nav className="site-nav">
+            <Link href="/">New upload</Link>
+            <Link href="/history">History</Link>
+          </nav>
         </header>
         {/* "children" is whichever page.js matches the current URL. */}
         <main className="container">{children}</main>

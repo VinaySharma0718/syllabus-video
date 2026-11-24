@@ -1,60 +1,60 @@
 "use client";
-// app/topics/page.js — the page at "/topics": lists the topics found in the syllabus.
-// It reads them from sessionStorage (saved by the upload page), so no database is needed.
+// app/topics/page.js — the page at "/topics?s=<syllabus id>": lists one syllabus's topics.
+// The syllabus id is in the URL, so the browser Back button, bookmarks and History all work.
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useHistory } from "@/lib/history";
 
+// useSearchParams() reads the "?s=..." part of the URL. Next.js requires components that use
+// it to sit inside <Suspense>, which shows the fallback while the page is being prepared.
 export default function TopicsPage() {
+  return (
+    <Suspense fallback={<Loading text="Loading topics…" />}>
+      <Topics />
+    </Suspense>
+  );
+}
+
+function Loading({ text }) {
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden="true" /> {text}
+    </div>
+  );
+}
+
+function Topics() {
   const router = useRouter();
-  // undefined = "still checking storage", null = "nothing saved", object = the saved data.
-  const [syllabus, setSyllabus] = useState(undefined);
+  const syllabusId = useSearchParams().get("s") || "";
+  const history = useHistory();
 
-  // useEffect runs AFTER the page appears in the browser. sessionStorage only exists in the
-  // browser (not on the server), so we must read it here, not while first drawing the page.
-  useEffect(() => {
-    let saved = null;
-    try {
-      const parsed = JSON.parse(sessionStorage.getItem("syllabus") || "null");
-      // Storage can be edited by hand in DevTools, so check the shape before using it.
-      if (parsed && Array.isArray(parsed.topics) && parsed.topics.length > 0) saved = parsed;
-    } catch {
-      // Broken JSON or storage disabled: behave as if nothing was saved.
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser-only storage once on mount
-    setSyllabus(saved);
-  }, []);
+  if (history === null) return <Loading text="Loading topics…" />;
 
-  function openTopic(topic) {
-    // Remember which topic was clicked, plus the course name for extra context.
-    sessionStorage.setItem(
-      "selectedTopic",
-      JSON.stringify({ title: topic.title, course: syllabus.course || "" })
-    );
-    router.push("/topic");
-  }
-
-  if (syllabus === undefined) {
-    return (
-      <div className="loading" role="status">
-        <span className="spinner" aria-hidden="true" /> Loading topics…
-      </div>
-    );
-  }
-
-  if (syllabus === null) {
+  const syllabus = history.syllabi.find((s) => s.id === syllabusId);
+  if (!syllabus) {
     return (
       <>
-        <h1>No syllabus yet</h1>
-        <p className="lead">Upload a syllabus PDF first, and its topics will appear here.</p>
-        <Link href="/" className="btn btn-primary">Upload a syllabus</Link>
+        <h1>Syllabus not found</h1>
+        <p className="lead">
+          It may have been deleted, or it was saved in a different browser. Your saved syllabi are
+          in History.
+        </p>
+        <div className="row">
+          <Link href="/history" className="btn">Open history</Link>
+          <Link href="/" className="btn btn-primary">Upload a syllabus</Link>
+        </div>
       </>
     );
   }
 
   return (
     <>
+      <div className="row">
+        <button type="button" className="btn" onClick={() => router.back()}>← Back</button>
+        <Link href="/history" className="btn">History</Link>
+      </div>
       <h1>{syllabus.course || "Your topics"}</h1>
       <p className="lead">
         {syllabus.topics.length} topics found
@@ -62,24 +62,32 @@ export default function TopicsPage() {
       </p>
 
       <ul className="topic-list">
-        {syllabus.topics.map((topic, index) => (
-          // "key" helps React keep track of each item in a list.
-          <li key={topic.title}>
-            {/* A real <button> so it works with keyboard (Tab + Enter) and screen readers. */}
-            <button type="button" className="topic-item" onClick={() => openTopic(topic)}>
-              <span className="topic-title">
-                <span className="topic-number">{index + 1}.</span>
-                {topic.title}
-              </span>
-              {topic.summary && <span className="topic-summary">{topic.summary}</span>}
-            </button>
-          </li>
-        ))}
+        {syllabus.topics.map((topic, index) => {
+          const lesson = syllabus.lessons[topic.title];
+          return (
+            <li key={topic.title}>
+              {/* A link (not a button) so it opens /topic?s=...&t=... and Back returns here. */}
+              <Link
+                href={`/topic?s=${encodeURIComponent(syllabus.id)}&t=${index}`}
+                className="topic-item"
+              >
+                <span className="topic-title">
+                  <span className="topic-number">{index + 1}.</span>
+                  {topic.title}
+                  {lesson && (
+                    <span className="badge">
+                      {lesson.lastSlide > 0
+                        ? `Saved · slide ${lesson.lastSlide + 1}/${lesson.slides.length}`
+                        : "Saved"}
+                    </span>
+                  )}
+                </span>
+                {topic.summary && <span className="topic-summary">{topic.summary}</span>}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-
-      <p style={{ marginTop: 24 }}>
-        <Link href="/" className="btn">Upload a different syllabus</Link>
-      </p>
     </>
   );
 }

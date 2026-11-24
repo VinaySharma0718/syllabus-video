@@ -29,17 +29,50 @@ export function buildSteps(slide) {
  * props.slide         { title, bullets, icons, highlight }
  * props.revealTarget  how many steps the narration has reached
  * props.instant       true = show everything at once, no animation (paused, no speech, etc.)
+ * props.slideIndex    this slide's number (passed back in onAllDone)
+ * props.onAllDone     called when everything on the slide is visible
+ * props.speed         narration speed (0.75–1.5): drawing speeds up/slows down to match
  */
-export default function WhiteboardSlide({ slide, revealTarget, instant }) {
+export default function WhiteboardSlide({ slide, slideIndex, revealTarget, instant, onAllDone, speed = 1 }) {
   const steps = useMemo(() => buildSteps(slide), [slide]);
-  // How many steps have FINISHED drawing. The parent re-creates this component (via "key")
-  // when switching between animated and instant, so this starting value is always right.
-  const [doneCount, setDoneCount] = useState(instant ? steps.length : 0);
+  // How many steps have FINISHED drawing (kept while paused, so Play continues from there).
+  const [doneCount, setDoneCount] = useState(0);
   const boardRef = useRef(null);
   const penRef = useRef(null);
 
+  // When playback (re)starts, anything the narration already covered is shown straight away,
+  // so resuming after a pause continues the drawing instead of redrawing the whole slide.
+  // (Adjusting state while rendering, when a prop changes, is the React-recommended pattern.)
+  const [wasInstant, setWasInstant] = useState(instant);
+  if (wasInstant !== instant) {
+    setWasInstant(instant);
+    if (!instant) setDoneCount((c) => Math.max(c, Math.min(revealTarget, steps.length)));
+  }
+
   const target = instant ? steps.length : Math.min(revealTarget, steps.length);
-  const active = doneCount < target ? doneCount : -1; // the step being drawn right now, or -1
+  const active = !instant && doneCount < target ? doneCount : -1; // step being drawn now, or -1
+  const allVisible = instant || doneCount >= steps.length;
+
+  // Drawing pace: follows the narration speed, and speeds up when the drawing has fallen
+  // behind the voice (more than one step waiting), so the board keeps up with the narrator.
+  // It's a ref, read on every animation frame, so a change applies smoothly mid-stroke.
+  const backlog = target - doneCount;
+  const paceRef = useRef(1);
+  useEffect(() => {
+    paceRef.current = speed * (backlog > 2 ? 2 : backlog > 1 ? 1.5 : 1);
+  }, [speed, backlog]);
+
+  // Tell the player when the whole slide is on the board (it then moves to the next slide).
+  const onAllDoneRef = useRef(onAllDone);
+  useEffect(() => {
+    onAllDoneRef.current = onAllDone;
+  });
+  useEffect(() => {
+    // Only a finished ANIMATED drawing counts. (While paused everything is shown instantly,
+    // which must not count, or resuming could skip ahead before the drawing really finished.)
+    // "instant" is listed so this fires again when you resume on an already-finished board.
+    if (allVisible && !instant) onAllDoneRef.current?.(slideIndex);
+  }, [allVisible, instant, slideIndex]);
 
   // Moves the marker pen so its tip sits at a point on the screen (clientX/clientY).
   function movePen(x, y) {
@@ -59,7 +92,7 @@ export default function WhiteboardSlide({ slide, revealTarget, instant }) {
 
   // Each step reports "finished" with its own index, so a late or duplicate report is ignored.
   const finish = (i) => () => setDoneCount((c) => (c === i ? i + 1 : c));
-  const stateOf = (i) => (i < doneCount ? "done" : i === active ? "active" : "hidden");
+  const stateOf = (i) => (instant || i < doneCount ? "done" : i === active ? "active" : "hidden");
 
   const titleIndex = 0;
   const iconSteps = steps.map((s, i) => ({ ...s, i })).filter((s) => s.type === "icon");
@@ -74,6 +107,7 @@ export default function WhiteboardSlide({ slide, revealTarget, instant }) {
           state={stateOf(titleIndex)}
           onDone={finish(titleIndex)}
           movePen={movePen}
+          pace={paceRef}
         />
       </h2>
 
@@ -87,6 +121,7 @@ export default function WhiteboardSlide({ slide, revealTarget, instant }) {
               state={stateOf(s.i)}
               onDone={finish(s.i)}
               movePen={movePen}
+              pace={paceRef}
             />
           ))}
         </div>
@@ -95,7 +130,7 @@ export default function WhiteboardSlide({ slide, revealTarget, instant }) {
       <ul className="wb-bullets">
         {bulletSteps.map((s) => (
           <li key={s.i} style={{ visibility: stateOf(s.i) === "hidden" ? "hidden" : "visible" }}>
-            <WriteText text={s.text} state={stateOf(s.i)} onDone={finish(s.i)} movePen={movePen} />
+            <WriteText text={s.text} state={stateOf(s.i)} onDone={finish(s.i)} movePen={movePen} pace={paceRef} />
           </li>
         ))}
       </ul>
@@ -118,7 +153,7 @@ export default function WhiteboardSlide({ slide, revealTarget, instant }) {
 }
 
 /** Writes text letter by letter, with the pen at the end of the written part. */
-function WriteText({ text, state, onDone, movePen }) {
+function WriteText({ text, state, onDone, movePen, pace }) {
   const [shown, setShown] = useState(state === "done" ? text.length : 0);
   const caretRef = useRef(null);
   const onDoneRef = useRef(onDone);
@@ -133,10 +168,13 @@ function WriteText({ text, state, onDone, movePen }) {
     if (state !== "active") return;
     // Roughly 35 ms per letter, but never shorter than 0.5 s or longer than 1.6 s.
     const duration = Math.min(1600, Math.max(500, text.length * 35));
-    const start = performance.now();
+    let progress = 0;
+    let last = performance.now();
     let frame;
     function tick(now) {
-      const progress = Math.min(1, (now - start) / duration);
+      // Advance by the time since the last frame × the current pace (so pace can change live).
+      progress = Math.min(1, progress + ((now - last) / duration) * (pace?.current || 1));
+      last = now;
       setShown(Math.round(progress * text.length));
       const caret = caretRef.current;
       if (caret) {
@@ -148,7 +186,7 @@ function WriteText({ text, state, onDone, movePen }) {
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame); // stop if the slide changes mid-way
-  }, [state, text]);
+  }, [state, text, pace]);
 
   const count = state === "done" ? text.length : state === "hidden" ? 0 : shown;
   return (
@@ -162,7 +200,7 @@ function WriteText({ text, state, onDone, movePen }) {
 }
 
 /** Draws an icon stroke by stroke, with the pen following the line being drawn. */
-function DrawIcon({ name, color, state, onDone, movePen }) {
+function DrawIcon({ name, color, state, onDone, movePen, pace }) {
   const Icon = ICONS[name] || ICONS.lightbulb;
   const svgRef = useRef(null);
   const onDoneRef = useRef(onDone);
@@ -196,12 +234,14 @@ function DrawIcon({ name, color, state, onDone, movePen }) {
       p.style.strokeDashoffset = `${lengths[i]}`;
     });
     const total = lengths.reduce((a, b) => a + b, 0) || 1;
-    const duration = 1300; // ms per icon
-    const start = performance.now();
+    const duration = 1300; // ms per icon at normal pace
+    let progress = 0;
+    let last = performance.now();
     let frame;
 
     function tick(now) {
-      const progress = Math.min(1, (now - start) / duration);
+      progress = Math.min(1, progress + ((now - last) / duration) * (pace?.current || 1));
+      last = now;
       let remaining = progress * total; // how much "ink" has been used so far
       for (let i = 0; i < parts.length; i++) {
         const drawn = Math.max(0, Math.min(lengths[i], remaining));
@@ -222,7 +262,7 @@ function DrawIcon({ name, color, state, onDone, movePen }) {
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [state]);
+  }, [state, pace]);
 
   return (
     <span className="wb-icon" style={{ visibility: state === "hidden" ? "hidden" : "visible" }}>
