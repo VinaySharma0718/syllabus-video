@@ -1,40 +1,55 @@
 "use client";
-// components/SiteHeader.js — the top bar. On the landing page it shows the marketing links
-// (How It Works, Features, About); inside the app it shows Library + New syllabus.
+// components/SiteHeader.js — the top bar. Landing page: marketing links. Inside the app:
+// Explore · My library · New syllabus. Right side: Log in / Sign up, or your account.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu } from "lucide-react";
 import Logo from "./ui/Logo";
+import { accountsEnabled, isAdmin, useAuth } from "@/lib/auth";
 
 const MARKETING = [
-  { href: "/", label: "Home" },
   { href: "/#how-it-works", label: "How It Works" },
   { href: "/#features", label: "Features" },
+  { href: "/explore", label: "Explore" },
   { href: "/#about", label: "About" },
 ];
 const APP = [
-  { href: "/upload", label: "New syllabus" },
+  { href: "/explore", label: "Explore" },
   { href: "/history", label: "My library" },
+  { href: "/upload", label: "New syllabus" },
 ];
 
 export default function SiteHeader() {
   const pathname = usePathname();
+  const auth = useAuth();
   const isLanding = pathname === "/";
-  const links = isLanding ? MARKETING : APP;
+  const links = [...(isLanding ? MARKETING : APP)];
+  if (isAdmin(auth)) links.push({ href: "/admin", label: "Admin" });
   const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef(null);
 
-  // Show a thin border under the header once the page is scrolled.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  // Close the mobile menu after choosing a link.
   const closeMenu = () => menuRef.current?.removeAttribute("open");
+
+  const loggedIn = auth.status === "ready" && auth.user;
+  const name = auth.profile?.display_name || auth.user?.email?.split("@")[0] || "";
+  const accountLinks = !accountsEnabled ? null : loggedIn ? (
+    <Link href="/account" className="avatar-chip" title={auth.user.email}>
+      <span className="avatar">{(name[0] || "?").toUpperCase()}</span>
+      <span className="avatar-name">{name}</span>
+    </Link>
+  ) : auth.status === "ready" ? (
+    <>
+      <Link href="/login" className="nav-plain">Log in</Link>
+      {!isLanding && <Link href="/signup" className="btn btn-primary btn-sm">Sign up</Link>}
+    </>
+  ) : null;
 
   return (
     <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
@@ -44,32 +59,34 @@ export default function SiteHeader() {
           <ul className="nav-links">
             {links.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} aria-current={!isLanding && pathname === l.href ? "page" : undefined}>
+                <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
                   {l.label}
                 </Link>
               </li>
             ))}
           </ul>
+          <div className="nav-account">{accountLinks}</div>
           {isLanding && (
-            <Link href="/upload" className="btn btn-primary btn-sm">
+            <Link href="/upload" className="btn btn-primary btn-sm nav-cta">
               Start Learning <ArrowRight size={16} className="arrow" />
             </Link>
           )}
-          {/* Small screens: the links fold into a menu (a native <details>, no extra code). */}
           <details className="menu" ref={menuRef}>
-            <summary aria-label="Open menu">
-              <Menu size={24} />
-            </summary>
+            <summary aria-label="Open menu"><Menu size={24} /></summary>
             <div className="menu-panel">
               {links.map((l) => (
-                <Link key={l.href} href={l.href} onClick={closeMenu}>
-                  {l.label}
-                </Link>
+                <Link key={l.href} href={l.href} onClick={closeMenu}>{l.label}</Link>
+              ))}
+              {accountsEnabled && (loggedIn ? (
+                <Link href="/account" onClick={closeMenu}>Account ({name})</Link>
+              ) : (
+                <>
+                  <Link href="/login" onClick={closeMenu}>Log in</Link>
+                  <Link href="/signup" onClick={closeMenu}>Sign up</Link>
+                </>
               ))}
               {isLanding && (
-                <Link href="/upload" className="btn btn-primary btn-sm" onClick={closeMenu}>
-                  Start Learning
-                </Link>
+                <Link href="/upload" className="btn btn-primary btn-sm" onClick={closeMenu}>Start Learning</Link>
               )}
             </div>
           </details>

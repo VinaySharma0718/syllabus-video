@@ -4,6 +4,7 @@ import "./globals.css";
 import { Inter, Outfit, Patrick_Hand } from "next/font/google";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import GuestImporter from "@/components/GuestImporter";
 
 // Free Google Fonts. Next.js downloads them at build time and serves them from our own site,
 // so visitors' browsers never contact Google for them (faster and more private).
@@ -25,6 +26,8 @@ export default function RootLayout({ children }) {
         {/* "children" is whichever page.js matches the current URL. */}
         <main>{children}</main>
         <SiteFooter />
+        {/* Moves guest courses into your account when you log in. */}
+        <GuestImporter />
       </body>
     </html>
   );

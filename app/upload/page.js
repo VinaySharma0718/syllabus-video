@@ -6,8 +6,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Check, FileText, Library, Lock, X } from "lucide-react";
-import { addSyllabus, useHistory } from "@/lib/history";
+import { ArrowRight, Check, FileText, Globe, Library, Lock, X } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { createCourse, useMyLibrary } from "@/lib/library";
 import { PdfDoodle, WritingDoodle } from "@/components/landing/Doodles";
 
 const MAX_BYTES = 4 * 1024 * 1024; // keep in sync with the server limit in api/topics/route.js
@@ -40,7 +41,10 @@ function uploadWithProgress(file, onProgress, xhrRef) {
 
 export default function UploadPage() {
   const router = useRouter();
-  const history = useHistory();
+  const auth = useAuth();
+  const library = useMyLibrary();
+  const signedIn = Boolean(auth.user);
+  const [visibility, setVisibility] = useState("private");
   const inputRef = useRef(null);
   const xhrRef = useRef(null);
   const [file, setFile] = useState(null);
@@ -96,8 +100,16 @@ export default function UploadPage() {
         return;
       }
       setStep(STEPS.length); // all done
-      // Save to this browser's library, then open the course.
-      const id = addSyllabus({ course: data.course, topics: data.topics, fileName: file.name });
+      // Save it (to your account when logged in, otherwise to this browser), then open it.
+      let id;
+      try {
+        id = await createCourse({ course: data.course, topics: data.topics, fileName: file.name, visibility }, auth);
+      } catch (saveError) {
+        console.error("Saving the course failed:", saveError?.message || saveError);
+        setError("We found your topics, but couldn't save the course to your account. Please try again.");
+        setPhase("pick");
+        return;
+      }
       router.push(`/topics?s=${encodeURIComponent(id)}`);
     } catch (e) {
       if (e.message !== "aborted") setError("Couldn't reach the server. Check your connection and try again.");
@@ -110,7 +122,7 @@ export default function UploadPage() {
     setPhase("pick");
   }
 
-  const recent = history?.syllabi.slice(0, 3) || [];
+  const recent = library.courses.slice(0, 3);
 
   return (
     <div className="container container-narrow app-main">
@@ -193,6 +205,25 @@ export default function UploadPage() {
                   <X size={18} />
                 </button>
               </div>
+              {signedIn ? (
+                <div className="visibility-choice" role="group" aria-label="Who can see this course?">
+                  <button type="button" className="visibility-option" aria-pressed={visibility === "private"} onClick={() => setVisibility("private")}>
+                    <Lock size={20} />
+                    <span><strong>Just me</strong><span>Private to your account.</span></span>
+                  </button>
+                  <button type="button" className="visibility-option" aria-pressed={visibility === "public"} onClick={() => setVisibility("public")}>
+                    <Globe size={20} />
+                    <span><strong>Everyone</strong><span>Listed on Explore so other students can learn from it.</span></span>
+                  </button>
+                </div>
+              ) : (
+                auth.status === "ready" && (
+                  <p className="muted" style={{ marginTop: 14, fontSize: "0.92rem" }}>
+                    You&apos;re using LUMA as a guest: this course is saved on this device, and moves into your account automatically if you sign up.{" "}
+                    <Link href="/login" className="text-link">Log in</Link> to save it to your account and share it.
+                  </p>
+                )
+              )}
               <div className="upload-actions">
                 <button type="button" className="btn btn-primary btn-lg" onClick={start}>
                   Find my topics <ArrowRight size={18} className="arrow" />
@@ -217,7 +248,8 @@ export default function UploadPage() {
                   <span className="library-text">
                     <strong>{s.course || s.fileName || "Untitled syllabus"}</strong>
                     <span>
-                      {s.topics.length} topics · {Object.keys(s.lessons).length} lessons saved
+                      {s.topics.length} topics · {s.lessonCount} lessons saved
+                      {s.visibility === "public" ? " · Public" : ""}
                     </span>
                   </span>
                 </Link>

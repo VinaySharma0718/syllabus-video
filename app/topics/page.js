@@ -1,12 +1,13 @@
 "use client";
-// app/topics/page.js — "Your course is ready!": the topics of one syllabus, at
-// /topics?s=<syllabus id>. The id is in the URL, so Back, bookmarks and the library all work.
+// app/topics/page.js — "Your course is ready!": the topics of one course, at /topics?s=<id>.
+// The course may live in this browser (guest), in your account, or be someone's public share.
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, FileText, Play } from "lucide-react";
-import { useHistory } from "@/lib/history";
+import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, FileText, Globe, Lock, Play, User } from "lucide-react";
+import { isAdmin, useAuth } from "@/lib/auth";
+import { setVisibility, useCourse } from "@/lib/library";
 
 // useSearchParams() reads the "?s=..." part of the URL. Next.js requires components that use
 // it to sit inside <Suspense>, which shows the fallback while the page is being prepared.
@@ -30,20 +31,26 @@ function Loading() {
 
 function Topics() {
   const router = useRouter();
-  const syllabusId = useSearchParams().get("s") || "";
-  const history = useHistory();
+  const courseId = useSearchParams().get("s") || "";
+  const auth = useAuth();
+  const { status, course } = useCourse(courseId);
+  const [visError, setVisError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  if (history === null) return <Loading />;
+  if (status === "loading") return <Loading />;
 
-  const syllabus = history.syllabi.find((s) => s.id === syllabusId);
-  if (!syllabus) {
+  if (status !== "ready") {
     return (
       <div className="container container-narrow app-main">
         <div className="empty">
           <h1 style={{ fontSize: "1.8rem" }}>We couldn&apos;t find that course.</h1>
-          <p>It may have been deleted, or it was saved in a different browser.</p>
+          <p>
+            It may have been deleted, made private by its owner, or saved in a different browser.
+            {!auth.user && " If it's yours, log in to see it."}
+          </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/history" className="btn">Open my library</Link>
+            {!auth.user && <Link href="/login" className="btn">Log in</Link>}
+            <Link href="/history" className="btn">My library</Link>
             <Link href="/upload" className="btn btn-primary">Upload a syllabus</Link>
           </div>
         </div>
@@ -51,7 +58,21 @@ function Topics() {
     );
   }
 
-  const savedCount = Object.keys(syllabus.lessons).length;
+  const canManage = course.source === "cloud" && (course.isOwner || isAdmin(auth));
+  const savedCount = Object.keys(course.lessons).length;
+
+  async function changeVisibility(v) {
+    if (v === course.visibility) return;
+    setBusy(true);
+    setVisError("");
+    try {
+      await setVisibility(course, v, auth);
+    } catch {
+      setVisError("Couldn't change who can see this course. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="container app-main">
@@ -60,24 +81,46 @@ function Topics() {
       </button>
 
       <div className="page-head">
-        <span className="ready-badge"><CircleCheck size={16} /> Your course is ready!</span>
-        <h1 style={{ marginTop: 16 }}>{syllabus.course || "Your course"}</h1>
+        {course.isOwner ? (
+          <span className="ready-badge"><CircleCheck size={16} /> Your course is ready!</span>
+        ) : (
+          <span className="pill-tag public"><Globe size={13} /> Shared course</span>
+        )}
+        <h1 style={{ marginTop: 16 }}>{course.course || "Your course"}</h1>
         <div className="course-meta">
-          <span><BookOpen size={16} /> {syllabus.topics.length} topics</span>
-          {savedCount > 0 && <span><Play size={15} /> {savedCount} {savedCount === 1 ? "lesson" : "lessons"} saved</span>}
-          {syllabus.fileName && <span><FileText size={16} /> {syllabus.fileName}</span>}
+          <span><BookOpen size={16} /> {course.topics.length} topics</span>
+          {savedCount > 0 && <span><Play size={15} /> {savedCount} {savedCount === 1 ? "lesson" : "lessons"} ready</span>}
+          {course.fileName && course.isOwner && <span><FileText size={16} /> {course.fileName}</span>}
+          {!course.isOwner && course.ownerName && <span><User size={16} /> Shared by {course.ownerName}</span>}
+          {course.source === "local" && <span><Lock size={15} /> Saved in this browser</span>}
         </div>
+
+        {canManage && (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
+            <span className="muted" style={{ fontSize: "0.92rem" }}>Who can see this course?</span>
+            <div className="visibility-toggle" role="group" aria-label="Who can see this course">
+              <button type="button" aria-pressed={course.visibility === "private"} disabled={busy} onClick={() => changeVisibility("private")}>
+                <Lock size={14} /> Just me
+              </button>
+              <button type="button" aria-pressed={course.visibility === "public"} disabled={busy} onClick={() => changeVisibility("public")}>
+                <Globe size={14} /> Everyone
+              </button>
+            </div>
+          </div>
+        )}
+        {visError && <p className="alert alert-error" role="alert">{visError}</p>}
+
         <p>Pick a topic and LUMA will create a narrated whiteboard lesson for it.</p>
       </div>
 
       <ul className="topic-grid stagger">
-        {syllabus.topics.map((topic, index) => {
-          const lesson = syllabus.lessons[topic.title];
+        {course.topics.map((topic, index) => {
+          const lesson = course.lessons[topic.title];
           const progressText =
-            lesson && lesson.lastSlide > 0 ? `Slide ${lesson.lastSlide + 1}/${lesson.slides.length}` : "Saved";
+            lesson && lesson.lastSlide > 0 ? `Slide ${lesson.lastSlide + 1}/${lesson.slides.length}` : "Ready";
           return (
             <li key={topic.title} style={{ "--i": Math.min(index, 12) }}>
-              <Link href={`/topic?s=${encodeURIComponent(syllabus.id)}&t=${index}`} className="topic-card">
+              <Link href={`/topic?s=${encodeURIComponent(course.id)}&t=${index}`} className="topic-card">
                 <div className="topic-card-top">
                   <span className="topic-num">{String(index + 1).padStart(2, "0")}</span>
                   {lesson && <span className="badge"><CircleCheck size={13} /> {progressText}</span>}

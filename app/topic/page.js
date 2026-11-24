@@ -1,15 +1,16 @@
 "use client";
-// app/topic/page.js — the page at "/topic?s=<syllabus id>&t=<topic number>".
-// If this lesson is already in your history it plays instantly (no AI call). Otherwise it asks
-// our /api/slides route, saves the result to history, then plays it.
+// app/topic/page.js — the page at "/topic?s=<course id>&t=<topic number>".
+// If the lesson is already saved it plays instantly (no AI call). Otherwise it asks our
+// /api/slides route, saves the result (browser or account), then plays it.
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { WritingDoodle } from "@/components/landing/Doodles";
 import SlidePlayer from "@/components/SlidePlayer";
-import { saveLesson, saveProgress, useHistory } from "@/lib/history";
+import { useAuth } from "@/lib/auth";
+import { canEditCourse, saveLesson, saveProgress, useCourse } from "@/lib/library";
 
 export default function TopicPage() {
   return (
@@ -33,27 +34,35 @@ function Loading({ text }) {
 // away the old one's state (loading/error) when you jump to another topic.
 function Topic() {
   const params = useSearchParams();
-  const syllabusId = params.get("s") || "";
+  const courseId = params.get("s") || "";
   const topicIndex = Number.parseInt(params.get("t") || "", 10);
-  return <TopicView key={`${syllabusId}:${topicIndex}`} syllabusId={syllabusId} topicIndex={topicIndex} />;
+  return <TopicView key={`${courseId}:${topicIndex}`} courseId={courseId} topicIndex={topicIndex} />;
 }
 
-function TopicView({ syllabusId, topicIndex }) {
+function TopicView({ courseId, topicIndex }) {
   const router = useRouter();
-  const history = useHistory();
+  const auth = useAuth();
+  const { status: courseStatus, course } = useCourse(courseId);
 
-  const syllabus = history?.syllabi.find((s) => s.id === syllabusId);
-  const topic = syllabus && Number.isInteger(topicIndex) ? syllabus.topics[topicIndex] : undefined;
-  const lesson = topic ? syllabus.lessons[topic.title] : undefined;
+  const topic = course && Number.isInteger(topicIndex) ? course.topics[topicIndex] : undefined;
+  const savedLesson = topic ? course.lessons[topic.title] : undefined;
 
   const [status, setStatus] = useState("idle"); // idle | loading | error
   const [error, setError] = useState("");
   const [regenerate, setRegenerate] = useState(0); // bump to ask the AI for a fresh version
+  const [unsavedLesson, setUnsavedLesson] = useState(null); // plays, but couldn't be stored
+  const [saveNote, setSaveNote] = useState("");
 
-  // Fetch a lesson only when we have a topic but no saved lesson (or the user asked for a new one).
-  const needsFetch = Boolean(topic) && (!lesson || regenerate > 0);
+  const lesson = regenerate > 0 ? null : unsavedLesson || savedLesson;
+  const needsFetch = courseStatus === "ready" && Boolean(topic) && !lesson;
   const topicTitle = topic?.title;
-  const course = syllabus?.course || "";
+  const courseName = course?.course || "";
+
+  // The latest course/login, readable inside async code without re-running the effect.
+  const latest = useRef({ course, auth });
+  useEffect(() => {
+    latest.current = { course, auth };
+  });
 
   useEffect(() => {
     if (!needsFetch || !topicTitle) return;
@@ -67,7 +76,7 @@ function TopicView({ syllabusId, topicIndex }) {
         const response = await fetch("/api/slides", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic: topicTitle, course }),
+          body: JSON.stringify({ topic: topicTitle, course: courseName }),
           signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
@@ -76,7 +85,23 @@ function TopicView({ syllabusId, topicIndex }) {
           setStatus("error");
           return;
         }
-        saveLesson(syllabusId, topicTitle, data.slides); // into history → this page redraws with it
+        // Save it (browser or account). If it can't be stored, still play it.
+        let stored = false;
+        try {
+          stored = await saveLesson(latest.current.course, topicTitle, data.slides, latest.current.auth);
+        } catch (saveError) {
+          console.error("Saving the lesson failed:", saveError?.message || saveError);
+        }
+        if (stored) {
+          setUnsavedLesson(null);
+        } else {
+          setUnsavedLesson({ slides: data.slides, savedAt: Date.now(), lastSlide: 0 });
+          setSaveNote(
+            latest.current.auth.user
+              ? "This lesson couldn't be saved, but you can still watch it."
+              : "Log in to save this lesson and your progress."
+          );
+        }
         setRegenerate(0);
         setStatus("idle");
       } catch (err) {
@@ -87,11 +112,11 @@ function TopicView({ syllabusId, topicIndex }) {
     })();
 
     return () => controller.abort();
-  }, [needsFetch, topicTitle, course, syllabusId, regenerate]);
+  }, [needsFetch, topicTitle, courseName, regenerate]);
 
-  if (history === null) return <Loading text="Loading lesson…" />;
+  if (courseStatus === "loading") return <Loading text="Loading lesson…" />;
 
-  if (!syllabus || !topic) {
+  if (!course || !topic) {
     return (
       <div className="container container-narrow app-main">
         <div className="empty">
@@ -106,11 +131,12 @@ function TopicView({ syllabusId, topicIndex }) {
     );
   }
 
-  const topicsHref = `/topics?s=${encodeURIComponent(syllabus.id)}`;
-  const topicHref = (i) => `/topic?s=${encodeURIComponent(syllabus.id)}&t=${i}`;
+  const topicsHref = `/topics?s=${encodeURIComponent(course.id)}`;
+  const topicHref = (i) => `/topic?s=${encodeURIComponent(course.id)}&t=${i}`;
   const hasPrev = topicIndex > 0;
-  const hasNext = topicIndex < syllabus.topics.length - 1;
-  const showPlayer = lesson && regenerate === 0;
+  const hasNext = topicIndex < course.topics.length - 1;
+  const showPlayer = Boolean(lesson);
+  const canRegenerate = Boolean(savedLesson) && !unsavedLesson && canEditCourse(course, auth);
   const generating = status === "loading" || (!showPlayer && status === "idle");
 
   return (
@@ -122,9 +148,9 @@ function TopicView({ syllabusId, topicIndex }) {
               <ArrowLeft size={16} /> Back
             </button>
             <span aria-hidden="true">·</span>
-            <Link href={topicsHref}>{syllabus.course || "Course"}</Link>
+            <Link href={topicsHref}>{course.course || "Course"}</Link>
             <span aria-hidden="true">·</span>
-            <span>Topic {topicIndex + 1} of {syllabus.topics.length}</span>
+            <span>Topic {topicIndex + 1} of {course.topics.length}</span>
           </div>
           <h1 className="lesson-title">{topic.title}</h1>
         </div>
@@ -150,13 +176,22 @@ function TopicView({ syllabusId, topicIndex }) {
         </div>
       )}
 
+      {saveNote && showPlayer && (
+        <p className="banner" role="status">
+          <span>{saveNote}</span>
+          {!auth.user && <Link href="/login" className="btn btn-sm">Log in</Link>}
+        </p>
+      )}
+
       {showPlayer && status !== "loading" && (
         <SlidePlayer
           // A new key = a brand-new player (back to the start) for each topic or new version.
-          key={`${syllabus.id}:${topicIndex}:${lesson.savedAt}`}
+          key={`${course.id}:${topicIndex}:${lesson.savedAt}`}
           slides={lesson.slides}
           initialIndex={lesson.lastSlide}
-          onSlideChange={(i) => saveProgress(syllabus.id, topic.title, i)}
+          onSlideChange={(i) => {
+            if (!unsavedLesson) saveProgress(latest.current.course, topic.title, i, latest.current.auth);
+          }}
         />
       )}
 
@@ -164,7 +199,7 @@ function TopicView({ syllabusId, topicIndex }) {
         {hasPrev ? (
           <Link href={topicHref(topicIndex - 1)} className="btn btn-sm"><ArrowLeft size={16} /> Previous topic</Link>
         ) : <span />}
-        {showPlayer && status !== "loading" && (
+        {canRegenerate && status !== "loading" && (
           <button
             type="button"
             className="btn btn-ghost btn-sm"
