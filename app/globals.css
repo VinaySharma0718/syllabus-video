@@ -837,3 +837,38 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
   .mindmap-print .mindmap { min-width: 0; max-height: 170mm; }
 }
 [hidden] { display: none !important; }
+
+/* Interactive mind map */
+.mm-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mm-wrap { display: grid; gap: 10px; }
+.mm-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mm-search { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--border); border-radius: 999px; padding: 0 14px; background: #fff; min-width: 240px; }
+.mm-search:focus-within { border-color: var(--ink); }
+.mm-search input { border: 0; outline: none; min-height: 40px; font: 0.95rem var(--font-body); background: transparent; flex: 1; }
+.mm-buttons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mm-zoom { display: inline-flex; border: 1.5px solid var(--border); border-radius: 999px; padding: 2px; }
+.mm-zoom .icon-btn { width: 36px; height: 36px; }
+.mindmap-frame { touch-action: none; cursor: grab; }
+.mindmap-frame:active { cursor: grabbing; }
+.mm-node { cursor: pointer; }
+.mm-node:focus { outline: none; }
+.mm-node:focus-visible rect, .mm-node.selected rect { filter: drop-shadow(0 0 0.5px #7c3aed); }
+.mm-node:hover rect { stroke-width: 2.6; }
+.mm-hint { color: var(--muted); font-size: 0.82rem; text-align: center; }
+.mm-detail { position: relative; border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 18px 20px; background: #fff; display: grid; gap: 8px; box-shadow: 0 6px 0 var(--blue-soft); }
+.mm-detail h3 { font-size: 1.25rem; font-weight: 700; padding-right: 36px; }
+.mm-detail .btn { justify-self: start; }
+.mm-close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; }
+.mm-crumbs { color: var(--blue-ink); font-size: 0.8rem; font-weight: 600; }
+.mm-outline ul { list-style: none; padding-left: 0; margin: 0; }
+.mm-outline ul ul { padding-left: 18px; border-left: 2px solid var(--blue-soft); margin: 4px 0 8px 4px; }
+.mm-outline li { margin: 3px 0; line-height: 1.45; }
+.mm-outline .mmo-d1 > strong { font-family: var(--font-heading); font-size: 1.05rem; }
+.mm-outline .mmo-d1 { margin-top: 12px; break-inside: avoid-page; }
+.mm-outline li span { color: #444; }
+@media print {
+  .mm-outline { break-before: page; font-size: 9.5pt; }
+  .mindmap-print .mindmap .mm-more { display: none; }
+}
+.mm-wrap .mindmap-frame { overflow: auto; max-height: 82vh; }
+.mm-wrap .mindmap { min-width: 0; max-height: none; max-width: none; }

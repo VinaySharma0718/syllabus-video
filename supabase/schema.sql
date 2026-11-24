@@ -519,3 +519,11 @@ create policy "resources: read own" on storage.objects for select to authenticat
 drop policy if exists "resources: delete own" on storage.objects;
 create policy "resources: delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'resources' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ============================== detailed mind maps (also in mindmap.sql) ==============================
+alter table public.courses add column if not exists mindmap jsonb;
+alter table public.courses drop constraint if exists courses_mindmap_size;
+alter table public.courses add constraint courses_mindmap_size
+  check (mindmap is null or (jsonb_typeof(mindmap) = 'object' and octet_length(mindmap::text) <= 120000));
+-- Column-level: owners may now update the mind map too (still never the owner or kind).
+grant update (course, visibility, mindmap) on public.courses to authenticated;

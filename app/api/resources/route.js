@@ -31,9 +31,11 @@ Reply ONLY with JSON matching the schema.
 - "course": a short, clear course title based on the materials.
 - "topics": 3 to 20 distinct teachable topics in a sensible learning order, each with a
   one-sentence "summary". Skip admin content (dates, grading, contact details).
-- "mindmap": the course as a mind map. "label" = the course title. 4 to 7 main branches (big
-  themes); each with 2 to 5 sub-ideas; optionally 1 to 3 short details under a sub-idea.
-  Labels are short (max 6 words), like notes on a whiteboard.`;
+- "mindmap": a very detailed study mind map of the materials. "label" = the course title;
+  5 to 8 main themes; each with 3 to 6 concepts; each with 2 to 5 sub-concepts; add 1 to 4
+  concrete examples, facts, formulas or definitions under sub-concepts where useful. Labels max
+  6 words, in the materials' own terms. Give every non-centre node a one-sentence "note". Add 4 to 8
+  "links" between related nodes on different themes (exact labels, 1-4 word relationship label).`;
 
 export async function POST(request) {
   if (!isSameOrigin(request)) return fail(403, "Not allowed.");
@@ -124,7 +126,7 @@ ${material}
         systemInstruction: SYSTEM_INSTRUCTION,
         jsonSchema: RESOURCE_COURSE_SCHEMA,
         temperature: 0.3,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 24000,
       });
     } catch (error) {
       if (error.status === 429 || error.status === 503) return fail(503, "The AI service is busy right now. Please try again in a minute.");
