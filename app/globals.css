@@ -1,10 +1,10 @@
-/* app/globals.css — LUMA's design system and every style in the app (one file, imported once
+/* app/globals.css — LUMa's design system and every style in the app (one file, imported once
    in layout.js). Sections: tokens → base → buttons → header/footer → landing → upload →
    topics → library → player → whiteboard → motion. */
 
 /* ================= Design tokens ================= */
 :root {
-  /* LUMA palette */
+  /* LUMa palette */
   --white: #ffffff;
   --bg-soft: #f7fafc;
   --blue: #a8d4f5; /* primary blue: buttons, highlights, illustration fills */

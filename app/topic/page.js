@@ -93,9 +93,11 @@ function TopicView({ courseId, topicIndex }) {
       } else {
         setUnsavedLesson({ slides, savedAt: Date.now(), lastSlide: 0 });
         setSaveNote(
-          latest.current.auth.user
-            ? "This lesson couldn't be saved, but you can still watch it."
-            : "Log in to save this lesson and your progress."
+          !latest.current.auth.user
+            ? "Log in to save lessons and your progress."
+            : canEditCourse(latest.current.course, latest.current.auth)
+              ? "This lesson couldn't be saved, but you can still watch it."
+              : "This is someone else's shared course: you can watch this lesson, but only its owner can save it."
         );
       }
       setRegenerate(0);
@@ -122,7 +124,7 @@ function TopicView({ courseId, topicIndex }) {
         // 2) Ask the AI. If the NEXT topic has no lesson yet (and we can save it), ask for both
         //    in the same request: the next lesson is then ready instantly, at no extra cost.
         const next = c.topics[topicIndex + 1];
-        const canStore = c.source === "local" || (a.user && (canEditCourse(c, a) || c.visibility === "public"));
+        const canStore = canEditCourse(c, a);
         const topics = [topicTitle];
         if (regenerate === 0 && next && !c.lessons[next.title] && canStore) topics.push(next.title);
 
@@ -206,7 +208,7 @@ function TopicView({ courseId, topicIndex }) {
         <div className="generating" role="status" aria-live="polite">
           <WritingDoodle style={{ width: 200 }} />
           <h2>Sketching your lesson…</h2>
-          <p>LUMA is writing the slides, picking drawings and preparing the narration.</p>
+          <p>LUMa is writing the slides, picking drawings and preparing the narration.</p>
           <p style={{ fontSize: "0.9rem" }}>This usually takes 15–40 seconds. We also prepare the next topic while we&apos;re at it.</p>
         </div>
       )}

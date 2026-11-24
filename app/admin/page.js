@@ -42,7 +42,7 @@ export default function AdminPage() {
         <div className="empty">
           <Shield size={36} />
           <h1 style={{ fontSize: "1.8rem", marginTop: 10 }}>Admins only.</h1>
-          <p>This page is for the LUMA master account.</p>
+          <p>This page is for the LUMa master account.</p>
           <Link href="/" className="btn">Go home</Link>
         </div>
       </div>

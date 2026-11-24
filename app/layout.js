@@ -13,9 +13,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const handwriting = Patrick_Hand({ weight: "400", subsets: ["latin"], variable: "--font-hand-raw", display: "swap" }); // whiteboard
 
 export const metadata = {
-  title: "LUMA — Turn your syllabus into something you can see",
+  title: "LUMa — Turn your syllabus into something you can see",
   description:
-    "LUMA turns your course syllabus into narrated, animated whiteboard lessons. Upload a PDF, pick a topic, and watch it come to life.",
+    "LUMa turns your course syllabus into narrated, animated whiteboard lessons. Upload a PDF, pick a topic, and watch it come to life.",
 };
 
 export default function RootLayout({ children }) {

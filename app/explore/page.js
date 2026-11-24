@@ -42,7 +42,7 @@ export default function ExplorePage() {
       {status === "loading" ? (
         <div className="loading" role="status"><span className="spinner" aria-hidden="true" /> Loading shared courses…</div>
       ) : status === "unavailable" ? (
-        <div className="empty"><p>Sharing isn&apos;t set up on this copy of LUMA.</p></div>
+        <div className="empty"><p>Sharing isn&apos;t set up on this copy of LUMa.</p></div>
       ) : status === "error" ? (
         <p className="alert alert-error" role="alert">Couldn&apos;t load shared courses. Please refresh the page.</p>
       ) : shown.length === 0 ? (

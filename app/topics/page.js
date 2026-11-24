@@ -112,7 +112,7 @@ function Topics() {
         )}
         {visError && <p className="alert alert-error" role="alert">{visError}</p>}
 
-        <p>Pick a topic and LUMA will create a narrated whiteboard lesson for it.</p>
+        <p>Pick a topic and LUMa will create a narrated whiteboard lesson for it.</p>
       </div>
 
       <ul className="topic-grid stagger">

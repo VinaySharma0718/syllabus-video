@@ -1,4 +1,4 @@
-// components/landing/HeroIllustration.js — LUMA's hero artwork, drawn by hand as SVG:
+// components/landing/HeroIllustration.js — LUMa's hero artwork, drawn by hand as SVG:
 // a student hugging a stack of books, surrounded by floating study doodles.
 // Style: black ink outlines + light-blue fills (no stock images, crisp at any size).
 // The "float" / "sway" classes (globals.css) make the doodles drift gently.

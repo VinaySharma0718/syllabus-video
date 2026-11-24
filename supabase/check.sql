@@ -1,4 +1,4 @@
--- supabase/check.sql — a quick health check of LUMA's database setup. Read-only.
+-- supabase/check.sql — a quick health check of LUMa's database setup. Read-only.
 select 'users (auth)' as item, count(*)::text as value from auth.users
 union all select 'profiles', count(*)::text from public.profiles
 union all select 'admins', count(*)::text from public.profiles where role = 'admin'

@@ -225,7 +225,7 @@ export default function UploadPage() {
               ) : (
                 auth.status === "ready" && (
                   <p className="muted" style={{ marginTop: 14, fontSize: "0.92rem" }}>
-                    You&apos;re using LUMA as a guest: this course is saved on this device, and moves into your account automatically if you sign up.{" "}
+                    You&apos;re using LUMa as a guest: this course is saved on this device, and moves into your account automatically if you sign up.{" "}
                     <Link href="/login" className="text-link">Log in</Link> to save it to your account and share it.
                   </p>
                 )

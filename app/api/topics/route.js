@@ -5,6 +5,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { askGemini } from "@/lib/gemini";
 import { rateLimit } from "@/lib/rateLimit";
 import { checkQuota } from "@/lib/quota";
+import { isSameOrigin } from "@/lib/requestGuard";
 import { parseJson, validateTopics, TOPICS_SCHEMA } from "@/lib/validate";
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB. Vercel's free plan rejects bodies over ~4.5 MB.
@@ -28,6 +29,9 @@ into their parent topic. Skip admin items such as grading, office hours, attenda
 If the text is not a syllabus or has no teachable topics, return an empty topics array.`;
 
 export async function POST(request) {
+  // 0) Only our own pages may call this (blocks other websites from using visitors' allowance).
+  if (!isSameOrigin(request)) return fail(403, "Not allowed.");
+
   // 1) Rate limit: max 5 PDF uploads per visitor per 10 minutes.
   const limited = rateLimit(request, "topics", { limit: 5, windowMs: 10 * 60 * 1000 });
   if (!limited.ok) {
@@ -41,6 +45,10 @@ export async function POST(request) {
     const declaredSize = Number(request.headers.get("content-length") || 0);
     if (declaredSize > MAX_FILE_BYTES + 64 * 1024) {
       return fail(413, "That file is too large. The limit is 4 MB.");
+    }
+
+    if (!(request.headers.get("content-type") || "").includes("multipart/form-data")) {
+      return fail(400, "Please upload a PDF file.");
     }
 
     // 3) Read the form. FormData is how browsers send files: named fields, like a paper form.

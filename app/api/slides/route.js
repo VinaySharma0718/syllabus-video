@@ -6,6 +6,7 @@ import { askGemini } from "@/lib/gemini";
 import { rateLimit } from "@/lib/rateLimit";
 import { ICON_NAMES } from "@/lib/iconNames";
 import { checkQuota } from "@/lib/quota";
+import { isSameOrigin, readJsonLimited } from "@/lib/requestGuard";
 import { parseJson, validateLessons, validateTopicInput, LESSONS_SCHEMA } from "@/lib/validate";
 
 function fail(status, message, extraHeaders) {
@@ -31,6 +32,9 @@ This is a whiteboard explainer video. For each slide also give:
 - "highlight": a punchy 2 to 4 word key phrase for a big on-screen caption (no punctuation).`;
 
 export async function POST(request) {
+  // 0) Only our own pages may call this (blocks other websites from using visitors' allowance).
+  if (!isSameOrigin(request)) return fail(403, "Not allowed.");
+
   // 1) Rate limit: max 20 lessons per visitor per 10 minutes.
   const limited = rateLimit(request, "slides", { limit: 20, windowMs: 10 * 60 * 1000 });
   if (!limited.ok) {
@@ -40,16 +44,16 @@ export async function POST(request) {
   }
 
   try {
-    // 2) This request should be tiny (just topic names). Refuse big bodies outright.
-    if (Number(request.headers.get("content-length") || 0) > 2000) {
-      return fail(413, "Request too large.");
+    // 2) This request should be tiny (just topic names): JSON, at most 2 KB — enforced while
+    //    reading, so a huge body without a size header can't slip through.
+    if (!(request.headers.get("content-type") || "").includes("application/json")) {
+      return fail(415, "Invalid request.");
     }
-
     let body;
     try {
-      body = await request.json(); // turn the JSON text the browser sent into an object
-    } catch {
-      return fail(400, "Invalid request.");
+      body = await readJsonLimited(request, 2000);
+    } catch (e) {
+      return e.message === "too large" ? fail(413, "Request too large.") : fail(400, "Invalid request.");
     }
 
     // 3) Validate input: 1–2 topics, each a string of sensible length. Course is optional.

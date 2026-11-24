@@ -50,7 +50,7 @@ export default function AuthForm({ mode }) {
     return (
       <div className="auth-card">
         <h1>Accounts aren&apos;t set up yet</h1>
-        <p className="muted">This copy of LUMA has no database connected, so you can use it as a guest.</p>
+        <p className="muted">This copy of LUMa has no database connected, so you can use it as a guest.</p>
         <Link href="/upload" className="btn btn-primary" style={{ marginTop: 20 }}>Continue as guest</Link>
       </div>
     );
@@ -126,7 +126,7 @@ export default function AuthForm({ mode }) {
         {isSignup ? (
           <>Already have an account? <Link href="/login">Log in</Link></>
         ) : (
-          <>New to LUMA? <Link href="/signup">Create an account</Link></>
+          <>New to LUMa? <Link href="/signup">Create an account</Link></>
         )}
       </p>
       <p className="auth-guest">

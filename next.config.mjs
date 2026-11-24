@@ -3,6 +3,8 @@
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Don't advertise which framework we run ("X-Powered-By: Next.js").
+  poweredByHeader: false,
   experimental: {
     // Kept from the original project setup (lets `next dev` keep AGENTS.md up to date).
     agentFeedback: true,
@@ -25,7 +27,17 @@ const nextConfig = {
           // When a user clicks a link away, only send our domain name, not full URLs.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // We never need the camera, microphone or location, so switch them off entirely.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+          // Content Security Policy (the parts that don't fight Next.js's own inline scripts):
+          // no embedding in frames, no plugins, forms may only post to us, <base> can't be hijacked.
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests",
+          },
+          // Keep our pages in their own browsing context (protects against window.opener tricks).
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          // Always use HTTPS for two years, including subdomains.
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         ],
       },
     ];

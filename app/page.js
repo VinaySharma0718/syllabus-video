@@ -1,4 +1,4 @@
-// app/page.js — LUMA's landing page at "/". A server component (no "use client"): it's static
+// app/page.js — LUMa's landing page at "/". A server component (no "use client"): it's static
 // content, so Next.js can pre-build it into fast HTML. Only <Reveal> and the whiteboard preview
 // run in the browser.
 //
@@ -13,7 +13,7 @@ import WhiteboardSlide from "@/components/Whiteboard";
 
 const STEPS = [
   { title: "Upload your syllabus", text: "Drop in the PDF your course gave you. Nothing else to prepare.", Art: UploadDoodle },
-  { title: "Choose a topic", text: "LUMA lists every topic in the course, in the order you'll study them.", Art: ChooseDoodle },
+  { title: "Choose a topic", text: "LUMa lists every topic in the course, in the order you'll study them.", Art: ChooseDoodle },
   { title: "Watch and learn", text: "Each topic becomes a short narrated lesson, drawn on a whiteboard as it's explained.", Art: WatchDoodle },
 ];
 

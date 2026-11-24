@@ -1,7 +1,7 @@
 // app/signup/page.js — "/signup"
 import AuthForm from "@/components/AuthForm";
 
-export const metadata = { title: "Create your account — LUMA" };
+export const metadata = { title: "Create your account — LUMa" };
 
 export default function SignupPage() {
   return (

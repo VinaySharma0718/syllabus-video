@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ICONS } from "./icons";
 
 // Marker colours used for the drawings, in turn.
-const MARKERS = ["#111111", "#2f7fc1", "#111111", "#2f7fc1"]; // LUMA ink black + marker blue
+const MARKERS = ["#111111", "#2f7fc1", "#111111", "#2f7fc1"]; // LUMa ink black + marker blue
 
 /** Turn a slide into the ordered list of things to draw. */
 export function buildSteps(slide) {

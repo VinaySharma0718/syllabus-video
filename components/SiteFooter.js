@@ -22,7 +22,7 @@ export default function SiteFooter() {
           </ul>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 LUMA. All rights reserved.</span>
+          <span>© 2026 LUMa. All rights reserved.</span>
           <span>Made for students.</span>
         </div>
       </div>

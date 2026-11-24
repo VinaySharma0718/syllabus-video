@@ -1,4 +1,4 @@
-// components/ui/Logo.js — LUMA's logo: a hand-drawn open book with a little spark of light
+// components/ui/Logo.js — LUMa's logo: a hand-drawn open book with a little spark of light
 // ("luma" = light), plus the wordmark. Pure SVG, so it's sharp at any size.
 import Link from "next/link";
 
@@ -18,9 +18,9 @@ export function LogoMark({ className = "logo-mark" }) {
 
 export default function Logo({ href = "/" }) {
   return (
-    <Link href={href} className="logo" aria-label="LUMA home">
+    <Link href={href} className="logo" aria-label="LUMa home">
       <LogoMark />
-      <span className="logo-word">LUMA</span>
+      <span className="logo-word">LUMa</span>
     </Link>
   );
 }
