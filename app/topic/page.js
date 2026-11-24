@@ -32,7 +32,8 @@ export default function TopicPage() {
   // Step 2: get the slides — from this tab's cache if we made them before, else from our API.
   useEffect(() => {
     if (!topic) return;
-    const cacheKey = `slides:${topic.course}:${topic.title}`;
+    // "wb1" = whiteboard format. Changing it ignores lessons cached in the old format.
+    const cacheKey = `wb1:${topic.course}:${topic.title}`;
 
     try {
       const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");

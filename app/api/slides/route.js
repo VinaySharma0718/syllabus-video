@@ -2,6 +2,7 @@
 // The browser POSTs { topic, course }; we answer with { slides: [{ title, bullets, narration }] }.
 import { askGemini } from "@/lib/gemini";
 import { rateLimit } from "@/lib/rateLimit";
+import { ICON_NAMES } from "@/lib/iconNames";
 import { parseJson, validateSlides, validateTopicInput, SLIDES_SCHEMA } from "@/lib/validate";
 
 function fail(status, message, extraHeaders) {
@@ -18,7 +19,12 @@ Write 5 to 8 slides. The first slide introduces the topic; the last one recaps k
 Each slide: a short title (max 8 words), 2 to 4 concise bullets (max 15 words each), and a
 narration of 40 to 90 words that a narrator reads aloud. Narration must sound natural when
 spoken: full sentences, no bullet symbols, no markdown, no URLs, no emojis.
-Be factually accurate and suitable for a first-year university student.`;
+Be factually accurate and suitable for a first-year university student.
+This is a whiteboard explainer video. For each slide also give:
+- "icons": 1 to 3 simple drawings that visually explain the slide, using ONLY these exact names:
+  ${ICON_NAMES.join(", ")}.
+  Prefer concrete, relevant pictures; use arrows to show a process or cause and effect.
+- "highlight": a punchy 2 to 4 word key phrase for a big on-screen caption (no punctuation).`;
 
 export async function POST(request) {
   // 1) Rate limit: max 20 lessons per visitor per 10 minutes.

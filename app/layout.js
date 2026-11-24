@@ -2,6 +2,11 @@
 // Next.js wraps every page.js inside this automatically.
 import "./globals.css";
 import Link from "next/link";
+import { Patrick_Hand } from "next/font/google";
+
+// A free handwriting font from Google Fonts. Next.js downloads it at build time and serves it
+// from our own site, so visitors' browsers never contact Google for it (better privacy).
+const handwriting = Patrick_Hand({ weight: "400", subsets: ["latin"], variable: "--font-hand" });
 
 // Next.js turns this into the <title> and description tags for search engines and tabs.
 export const metadata = {
@@ -11,7 +16,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={handwriting.variable}>
       <body>
         <header className="site-header">
           {/* <Link> is Next.js's version of <a>: it switches pages without a full reload. */}
