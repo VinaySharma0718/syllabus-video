@@ -11,10 +11,16 @@
 //  • Pause then Play continues from the sentence you paused on (not the start of the slide).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Settings2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Settings2, Volume2 } from "lucide-react";
 import WhiteboardSlide, { buildSteps } from "./Whiteboard";
 
-const RATES = [0.75, 1, 1.25, 1.5];
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const PITCHES = [
+  { label: "Deeper", value: 0.85 },
+  { label: "Normal", value: 1 },
+  { label: "Brighter", value: 1.15 },
+];
+const PREVIEW_TEXT = "Hi! This is how I will sound when I narrate your lessons.";
 const PAUSE_AFTER_SLIDE_MS = 700; // a short breath on the finished board before moving on
 const MAX_WAIT_FOR_DRAWING_MS = 12000; // safety net only if the drawing gets stuck (e.g. hidden tab)
 
@@ -57,6 +63,55 @@ function voiceScore(voice) {
   return score;
 }
 
+// A short, readable name: "Microsoft Aria Online (Natural) - English (United States)" → "Aria (Natural)".
+function voiceLabel(voice) {
+  const natural = /natural/i.test(voice.name);
+  let name = voice.name
+    .replace(/^(Microsoft|Google|Apple)\s+/i, "")
+    .replace(/\s*\(Natural\)/i, "")
+    .replace(/\s+Online/i, "")
+    .replace(/\s+-\s+.*$/, "")
+    .trim();
+  if (!name) name = voice.name;
+  return natural ? `${name} (Natural)` : name;
+}
+
+// Groups voices for the picker: the most natural ones first, then English by accent
+// ("English (United Kingdom)"…), then every other language.
+function groupVoices(voices) {
+  const regionName = (code) => {
+    try {
+      return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code;
+    } catch {
+      return code;
+    }
+  };
+  const languageName = (code) => {
+    try {
+      return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code;
+    } catch {
+      return code;
+    }
+  };
+  const byScore = (a, b) => voiceScore(b) - voiceScore(a) || voiceLabel(a).localeCompare(voiceLabel(b));
+  const natural = voices.filter((v) => voiceScore(v) >= 6).sort(byScore);
+  const groups = new Map();
+  for (const v of voices) {
+    if (voiceScore(v) >= 6) continue;
+    const [lang, region] = v.lang.replace("_", "-").split("-");
+    const label =
+      lang.toLowerCase() === "en"
+        ? `English${region ? ` (${regionName(region.toUpperCase())})` : ""}`
+        : `Other languages: ${languageName(lang)}`;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(v);
+  }
+  const sorted = [...groups.entries()]
+    .sort(([a], [b]) => (a.startsWith("Other") - b.startsWith("Other")) || a.localeCompare(b))
+    .map(([label, list]) => ({ label, voices: list.sort(byScore) }));
+  return natural.length ? [{ label: "Most natural", voices: natural }, ...sorted] : sorted;
+}
+
 // Chrome cuts off utterances longer than ~15 seconds, so we speak one sentence at a time.
 function splitIntoSentences(text) {
   const parts = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
@@ -86,6 +141,8 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   const [voices, setVoices] = useState([]);
   const [voiceURI, setVoiceURI] = useState(""); // "" = Auto (best available)
   const [rate, setRate] = useState(1);
+  const [pitch, setPitch] = useState(1);
+  const [previewing, setPreviewing] = useState(false);
   const [speechError, setSpeechError] = useState("");
   // Which sentence of which slide is being spoken: drives how much of the board is drawn.
   const [spoken, setSpoken] = useState(null); // { slide, sentence, total }
@@ -95,6 +152,7 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   const runIdRef = useRef(0); // bumped on every (re)start; old callbacks see a mismatch and stop
   const sentenceRef = useRef({ slide: -1, sentence: 0 }); // where to (re)start speaking
   const rateRef = useRef(1);
+  const pitchRef = useRef(1);
   const voiceRef = useRef(null);
   const playingRef = useRef(false);
   const indexRef = useRef(index);
@@ -120,8 +178,9 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
     reducedMotionRef.current = reducedMotion;
     indexRef.current = index;
     rateRef.current = rate;
+    pitchRef.current = pitch;
     voiceRef.current = voices.find((v) => v.voiceURI === activeVoiceURI) || null;
-  }, [playing, index, rate, voices, activeVoiceURI, reducedMotion]);
+  }, [playing, index, rate, pitch, voices, activeVoiceURI, reducedMotion]);
 
   // Report slide changes (the topic page saves them as "continue from slide N").
   const onSlideChangeRef = useRef(onSlideChange);
@@ -151,6 +210,7 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved settings from the browser on mount
     setVoiceURI(loadSetting("voiceURI"));
     setRate(Number(loadSetting("rate")) || 1);
+    setPitch(Number(loadSetting("pitch")) || 1);
     return () => synth.removeEventListener("voiceschanged", loadVoices);
   }, [supported]);
 
@@ -224,6 +284,7 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         utterance.lang = voice.lang;
       }
       utterance.rate = rateRef.current;
+      utterance.pitch = pitchRef.current;
       // When a sentence starts being spoken, the whiteboard draws the matching part.
       utterance.onstart = () => {
         if (runId === runIdRef.current) setSpoken({ slide: index, sentence, total });
@@ -330,6 +391,26 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   // Show the finished board without animation when not playing (paused, no speech, or the
   // user asked their device for less motion).
   const instant = !playing || !supported || reducedMotion;
+  const voiceGroups = useMemo(() => groupVoices(voices), [voices]);
+
+  // "Test voice": say one sample sentence with the chosen voice, speed and pitch.
+  function previewVoice() {
+    if (!supported || playing) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(PREVIEW_TEXT);
+    const voice = voices.find((v) => v.voiceURI === activeVoiceURI);
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    }
+    u.rate = rate;
+    u.pitch = pitch;
+    u.onend = () => setPreviewing(false);
+    u.onerror = () => setPreviewing(false);
+    setPreviewing(true);
+    synth.speak(u);
+  }
 
   // Live caption: the sentence the narrator is saying right now.
   const sentences = splitIntoSentences(slide.narration);
@@ -447,14 +528,46 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
                     saveSetting("voiceURI", e.target.value);
                   }}
                 >
-                  <option value="">Auto{bestVoice ? ` — ${bestVoice.name}` : ""}</option>
-                  {voices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name} ({v.lang})
-                    </option>
+                  <option value="">Auto (best available{bestVoice ? `: ${voiceLabel(bestVoice)}` : ""})</option>
+                  {voiceGroups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.voices.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {voiceLabel(v)} · {v.lang}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
-                <p className="tip">Voice and speed changes apply from the next sentence.</p>
+                <span className="tip">{voices.length} voices available on this device.</span>
+
+                <span className="panel-label">Pitch</span>
+                <div className="speed-group" role="group" aria-label="Voice pitch">
+                  {PITCHES.map((p) => (
+                    <button
+                      key={p.value}
+                      type="button"
+                      aria-pressed={pitch === p.value}
+                      onClick={() => {
+                        setPitch(p.value);
+                        saveSetting("pitch", String(p.value));
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={previewVoice}
+                  disabled={playing || previewing}
+                  title={playing ? "Pause the lesson to test a voice" : undefined}
+                >
+                  <Volume2 size={16} /> {previewing ? "Speaking…" : playing ? "Pause to test" : "Test voice"}
+                </button>
+                <p className="tip">Voice, speed and pitch changes apply from the next sentence.</p>
                 {bestVoice && voiceScore(bestVoice) < 6 && (
                   <p className="tip">Tip: Microsoft Edge has the most natural free voices.</p>
                 )}

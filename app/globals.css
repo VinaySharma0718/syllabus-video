@@ -563,3 +563,8 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
   .reveal { opacity: 1; transform: none; }
 }
 .library-row .btn-danger { border-radius: var(--radius); height: auto; }
+.voice-panel .panel-label { font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+.voice-panel .speed-group { justify-content: space-between; }
+.voice-panel .speed-group button { flex: 1; }
+.voice-panel .btn { justify-self: start; }
+.speed-group { flex-wrap: wrap; justify-content: center; }
