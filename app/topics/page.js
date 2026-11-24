@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, FileText, Globe, Lock, Play, User } from "lucide-react";
 import { isAdmin, useAuth } from "@/lib/auth";
 import { setVisibility, useCourse } from "@/lib/library";
+import QuotaNote from "@/components/QuotaNote";
 
 // useSearchParams() reads the "?s=..." part of the URL. Next.js requires components that use
 // it to sit inside <Suspense>, which shows the fallback while the page is being prepared.
@@ -93,6 +94,7 @@ function Topics() {
           {course.fileName && course.isOwner && <span><FileText size={16} /> {course.fileName}</span>}
           {!course.isOwner && course.ownerName && <span><User size={16} /> Shared by {course.ownerName}</span>}
           {course.source === "local" && <span><Lock size={15} /> Saved in this browser</span>}
+          <QuotaNote kind="lesson" />
         </div>
 
         {canManage && (

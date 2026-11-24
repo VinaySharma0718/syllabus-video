@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Check, FileText, Globe, Library, Lock, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { createCourse, useMyLibrary } from "@/lib/library";
+import { authHeaders, createCourse, refreshQuota, useMyLibrary } from "@/lib/library";
+import QuotaNote from "@/components/QuotaNote";
 import { PdfDoodle, WritingDoodle } from "@/components/landing/Doodles";
 
 const MAX_BYTES = 4 * 1024 * 1024; // keep in sync with the server limit in api/topics/route.js
@@ -19,11 +20,13 @@ function formatSize(bytes) {
 }
 
 // fetch() can't report UPLOAD progress, but the older XMLHttpRequest can — so we use it here.
-function uploadWithProgress(file, onProgress, xhrRef) {
+function uploadWithProgress(file, onProgress, xhrRef, headers = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhrRef.current = xhr;
     xhr.open("POST", "/api/topics");
+    // Tells the server who you are, so it uses YOUR daily allowance.
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.upload.onload = () => onProgress(1);
     xhr.onload = () => {
@@ -92,7 +95,8 @@ export default function UploadPage() {
           setProgress(p);
           if (p >= 1) setStep((s) => Math.max(s, 1));
         },
-        xhrRef
+        xhrRef,
+        await authHeaders()
       );
       if (!ok || !Array.isArray(data.topics)) {
         setError(data.error || "Something went wrong. Please try again.");
@@ -100,6 +104,7 @@ export default function UploadPage() {
         return;
       }
       setStep(STEPS.length); // all done
+      refreshQuota();
       // Save it (to your account when logged in, otherwise to this browser), then open it.
       let id;
       try {
@@ -180,6 +185,7 @@ export default function UploadPage() {
               <span>Max 4 MB</span>
               <span><Lock size={14} /> Never stored</span>
             </div>
+            <div className="dropzone-meta" style={{ marginTop: 8 }}><QuotaNote kind="upload" /></div>
             <input
               ref={inputRef}
               type="file"

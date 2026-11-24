@@ -10,21 +10,20 @@ export default function SiteFooter() {
           <div>
             <Logo />
             <p className="footer-about">
-              LUMA turns course syllabi into narrated, animated whiteboard lessons, so you can
-              see what you&apos;re learning.
+              Narrated whiteboard lessons made from your course syllabus.
             </p>
           </div>
           <ul className="footer-links">
-            <li><Link href="/">Home</Link></li>
+            <li><Link href="/#how-it-works">How it works</Link></li>
             <li><Link href="/#features">Features</Link></li>
-            <li><Link href="/#how-it-works">How It Works</Link></li>
-            <li><a href="https://github.com/VinaySharma0718/syllabus-video" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-            <li><a href="https://github.com/VinaySharma0718" target="_blank" rel="noopener noreferrer">Contact</a></li>
+            <li><Link href="/explore">Explore</Link></li>
+            <li><Link href="/upload">Start learning</Link></li>
+            <li><Link href="/login">Log in</Link></li>
           </ul>
         </div>
         <div className="footer-bottom">
           <span>© 2026 LUMA. All rights reserved.</span>
-          <span>Made for curious students.</span>
+          <span>Made for students.</span>
         </div>
       </div>
     </footer>

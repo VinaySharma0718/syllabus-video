@@ -639,3 +639,52 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
 }
 .toast .icon-btn { color: var(--white); width: 34px; height: 34px; }
 .toast .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.quota-note { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.88rem; }
+.quota-note a { color: var(--ink); font-weight: 600; }
+.quota-note.empty { color: var(--danger); }
+/* Log in: an outlined button, always visible next to the main action. */
+.nav-login { min-width: 92px; }
+.menu-auth { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 4px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.menu-auth .btn { width: 100%; display: inline-flex; }
+@media (max-width: 860px) {
+  /* On phones keep "Log in" visible in the bar itself, not only inside the menu. */
+  .nav-account { display: flex; }
+  .nav-account .btn-primary, .nav-account .avatar-name { display: none; }
+  .nav-account .btn.nav-login { display: inline-flex; min-height: 38px; }
+}
+
+/* ================= Landing: product showcase ================= */
+.hero-secondary { align-self: center; padding: 4px 0; }
+.hero-note { color: var(--muted); font-size: 0.92rem; margin-top: 30px; }
+.showcase { display: grid; gap: 96px; }
+.showcase-row { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 64px; align-items: center; }
+.showcase-row.reverse .showcase-copy { order: 2; }
+.showcase-num { display: inline-block; font: 700 0.85rem var(--font-heading); color: var(--blue-ink); letter-spacing: 0.08em; margin-bottom: 14px; }
+.showcase-copy h3 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; line-height: 1.15; }
+.showcase-copy p { color: var(--muted); font-size: 1.08rem; margin-top: 16px; max-width: 440px; }
+.showcase-media { position: relative; }
+/* A real whiteboard slide, shown a little smaller than in the player. */
+.preview-board .wb-board { min-height: 0; padding: 28px 28px 24px; box-shadow: 0 10px 0 var(--blue-soft); }
+.preview-board .wb-title { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.preview-board .wb-icon svg { width: clamp(52px, 7vw, 84px); height: clamp(52px, 7vw, 84px); }
+.preview-board .wb-bullets { font-size: clamp(1.1rem, 1.9vw, 1.4rem); }
+.preview-board .wb-caption { font-size: clamp(1.1rem, 2.2vw, 1.6rem); }
+.preview-stack { display: grid; gap: 14px; background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); }
+.preview-stack .controls { pointer-events: none; }
+.speed-pill { border-radius: 999px; padding: 7px 11px; font: 600 0.85rem var(--font-body); color: var(--muted); }
+.speed-pill.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); }
+.preview-card { pointer-events: none; padding: 18px 20px; }
+.preview-card:nth-child(2) { margin-left: 28px; }
+@media (max-width: 920px) {
+  .showcase { gap: 64px; }
+  .showcase-row { grid-template-columns: 1fr; gap: 28px; }
+  .showcase-row.reverse .showcase-copy { order: 0; }
+  .preview-card:nth-child(2) { margin-left: 0; }
+}
+/* Feature row 02: give the control-bar preview the wide column so it stays on one line. */
+.showcase-row.reverse { grid-template-columns: 1.15fr 0.85fr; }
+.preview-stack .controls { flex-wrap: nowrap; }
+@media (max-width: 920px) { .showcase-row.reverse { grid-template-columns: 1fr; } .preview-stack .controls { flex-wrap: wrap; } }
+.footer-grid { grid-template-columns: 1fr auto; }
+.footer-links { gap: 12px 24px; }
+@media (max-width: 720px) { .footer-grid { grid-template-columns: 1fr; } }

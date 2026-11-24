@@ -10,7 +10,15 @@ import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { WritingDoodle } from "@/components/landing/Doodles";
 import SlidePlayer from "@/components/SlidePlayer";
 import { useAuth } from "@/lib/auth";
-import { canEditCourse, saveLesson, saveProgress, useCourse } from "@/lib/library";
+import {
+  authHeaders,
+  canEditCourse,
+  findReusableLesson,
+  refreshQuota,
+  saveLesson,
+  saveProgress,
+  useCourse,
+} from "@/lib/library";
 
 export default function TopicPage() {
   return (
@@ -71,39 +79,76 @@ function TopicView({ courseId, topicIndex }) {
     setStatus("loading");
     setError("");
 
+    // Saves the lesson (browser or account); if it can't be stored, it still plays.
+    async function keep(slides, note) {
+      let stored = false;
+      try {
+        stored = await saveLesson(latest.current.course, topicTitle, slides, latest.current.auth);
+      } catch (saveError) {
+        console.error("Saving the lesson failed:", saveError?.message || saveError);
+      }
+      if (stored) {
+        setUnsavedLesson(null);
+        setSaveNote(note || "");
+      } else {
+        setUnsavedLesson({ slides, savedAt: Date.now(), lastSlide: 0 });
+        setSaveNote(
+          latest.current.auth.user
+            ? "This lesson couldn't be saved, but you can still watch it."
+            : "Log in to save this lesson and your progress."
+        );
+      }
+      setRegenerate(0);
+      setStatus("idle");
+    }
+
     (async () => {
       try {
+        const { course: c, auth: a } = latest.current;
+
+        // 1) Free: reuse an existing lesson on the same topic (unless you asked for a new version).
+        if (regenerate === 0) {
+          const reused = await findReusableLesson(topicTitle, c.id);
+          if (controller.signal.aborted) return;
+          if (reused) {
+            await keep(
+              reused.slides,
+              `We reused an existing lesson on this topic${reused.fromCourse ? ` from “${reused.fromCourse}”` : ""}, so it didn't use your daily allowance.`
+            );
+            return;
+          }
+        }
+
+        // 2) Ask the AI. If the NEXT topic has no lesson yet (and we can save it), ask for both
+        //    in the same request: the next lesson is then ready instantly, at no extra cost.
+        const next = c.topics[topicIndex + 1];
+        const canStore = c.source === "local" || (a.user && (canEditCourse(c, a) || c.visibility === "public"));
+        const topics = [topicTitle];
+        if (regenerate === 0 && next && !c.lessons[next.title] && canStore) topics.push(next.title);
+
         const response = await fetch("/api/slides", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic: topicTitle, course: courseName }),
+          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          body: JSON.stringify({ topics, course: courseName }),
           signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !Array.isArray(data.slides)) {
+        const slides = data.lessons?.[0]?.slides || data.slides;
+        if (!response.ok || !Array.isArray(slides)) {
           setError(data.error || "Couldn't create this lesson. Please try again.");
           setStatus("error");
           return;
         }
-        // Save it (browser or account). If it can't be stored, still play it.
-        let stored = false;
-        try {
-          stored = await saveLesson(latest.current.course, topicTitle, data.slides, latest.current.auth);
-        } catch (saveError) {
-          console.error("Saving the lesson failed:", saveError?.message || saveError);
-        }
-        if (stored) {
-          setUnsavedLesson(null);
-        } else {
-          setUnsavedLesson({ slides: data.slides, savedAt: Date.now(), lastSlide: 0 });
-          setSaveNote(
-            latest.current.auth.user
-              ? "This lesson couldn't be saved, but you can still watch it."
-              : "Log in to save this lesson and your progress."
+        await keep(slides, "");
+
+        // 3) Save the bonus lesson for the next topic (quietly; it's fine if this fails).
+        const bonus = data.lessons?.[1];
+        if (bonus && Array.isArray(bonus.slides) && topics[1]) {
+          saveLesson(latest.current.course, topics[1], bonus.slides, latest.current.auth).catch((e) =>
+            console.error("Saving the next lesson failed:", e?.message || e)
           );
         }
-        setRegenerate(0);
-        setStatus("idle");
+        refreshQuota();
       } catch (err) {
         if (err.name === "AbortError") return;
         setError("Couldn't reach the server. Check your connection and try again.");
@@ -112,7 +157,7 @@ function TopicView({ courseId, topicIndex }) {
     })();
 
     return () => controller.abort();
-  }, [needsFetch, topicTitle, courseName, regenerate]);
+  }, [needsFetch, topicTitle, topicIndex, courseName, regenerate]);
 
   if (courseStatus === "loading") return <Loading text="Loading lesson…" />;
 
@@ -162,7 +207,7 @@ function TopicView({ courseId, topicIndex }) {
           <WritingDoodle style={{ width: 200 }} />
           <h2>Sketching your lesson…</h2>
           <p>LUMA is writing the slides, picking drawings and preparing the narration.</p>
-          <p style={{ fontSize: "0.9rem" }}>This usually takes 10–30 seconds.</p>
+          <p style={{ fontSize: "0.9rem" }}>This usually takes 15–40 seconds. We also prepare the next topic while we&apos;re at it.</p>
         </div>
       )}
 

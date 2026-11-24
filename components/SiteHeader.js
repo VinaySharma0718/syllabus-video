@@ -9,10 +9,9 @@ import Logo from "./ui/Logo";
 import { accountsEnabled, isAdmin, useAuth } from "@/lib/auth";
 
 const MARKETING = [
-  { href: "/#how-it-works", label: "How It Works" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/#features", label: "Features" },
   { href: "/explore", label: "Explore" },
-  { href: "/#about", label: "About" },
 ];
 const APP = [
   { href: "/explore", label: "Explore" },
@@ -46,7 +45,7 @@ export default function SiteHeader() {
     </Link>
   ) : auth.status === "ready" ? (
     <>
-      <Link href="/login" className="nav-plain">Log in</Link>
+      <Link href="/login" className="btn btn-sm nav-login">Log in</Link>
       {!isLanding && <Link href="/signup" className="btn btn-primary btn-sm">Sign up</Link>}
     </>
   ) : null;
@@ -68,25 +67,26 @@ export default function SiteHeader() {
           <div className="nav-account">{accountLinks}</div>
           {isLanding && (
             <Link href="/upload" className="btn btn-primary btn-sm nav-cta">
-              Start Learning <ArrowRight size={16} className="arrow" />
+              Start learning <ArrowRight size={16} className="arrow" />
             </Link>
           )}
           <details className="menu" ref={menuRef}>
             <summary aria-label="Open menu"><Menu size={24} /></summary>
             <div className="menu-panel">
+              {accountsEnabled && !loggedIn && auth.status === "ready" && (
+                <div className="menu-auth">
+                  <Link href="/login" className="btn btn-sm" onClick={closeMenu}>Log in</Link>
+                  <Link href="/signup" className="btn btn-primary btn-sm" onClick={closeMenu}>Sign up</Link>
+                </div>
+              )}
               {links.map((l) => (
                 <Link key={l.href} href={l.href} onClick={closeMenu}>{l.label}</Link>
               ))}
-              {accountsEnabled && (loggedIn ? (
+              {accountsEnabled && loggedIn && (
                 <Link href="/account" onClick={closeMenu}>Account ({name})</Link>
-              ) : (
-                <>
-                  <Link href="/login" onClick={closeMenu}>Log in</Link>
-                  <Link href="/signup" onClick={closeMenu}>Sign up</Link>
-                </>
-              ))}
+              )}
               {isLanding && (
-                <Link href="/upload" className="btn btn-primary btn-sm" onClick={closeMenu}>Start Learning</Link>
+                <Link href="/upload" className="btn btn-primary btn-sm" onClick={closeMenu}>Start learning</Link>
               )}
             </div>
           </details>
