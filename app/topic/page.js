@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { WritingDoodle } from "@/components/landing/Doodles";
 import SlidePlayer from "@/components/SlidePlayer";
+import StudyTools from "@/components/study/StudyTools";
 import { useAuth } from "@/lib/auth";
 import {
   authHeaders,
@@ -240,6 +241,10 @@ function TopicView({ courseId, topicIndex }) {
             if (!unsavedLesson) saveProgress(latest.current.course, topic.title, i, latest.current.auth);
           }}
         />
+      )}
+
+      {showPlayer && status !== "loading" && (
+        <StudyTools key={`${course.id}:${topicIndex}:${lesson.savedAt}`} course={course} topicTitle={topic.title} lesson={lesson} />
       )}
 
       <nav className="topic-nav" aria-label="Topics">

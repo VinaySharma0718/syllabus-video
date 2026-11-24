@@ -47,6 +47,13 @@ voices already built into the student's browser, and accounts live in Supabase.
 - **Narration and captions.** Browser text-to-speech with the most natural voice picked automatically, a grouped voice picker with preview, pitch, 0.5×–2× speed, and live captions of the sentence being spoken.
 - **Learn at your own pace.** Play/pause resumes mid-sentence, speed and voice changes never restart the lesson, slides advance only when both the voice and the drawing have finished, and there is a full transcript.
 
+**Study tools** (one click per lesson)
+- **Quiz:** multiple-choice questions with instant feedback, explanations and your best score.
+- **Flashcards game:** flip cards and sort them with spaced repetition (Learning → Reviewing → Mastered), with streaks.
+- **Summary sheet:** overview, key points and key terms.
+- **Notes for exams:** an **A4 cheat sheet**, detailed **open-note exam notes**, and **short notes**.
+- **Download as PDF:** every sheet, and the whole lesson (one slide per page, with narration), via the browser's "Save as PDF".
+
 **Accounts and sharing**
 - **Accounts.** Sign up / log in; courses, lessons and "continue from slide N" progress follow you across devices.
 - **Guest mode.** No account needed to try it; guest work is saved on the device and moved into the account automatically on sign-up.
@@ -166,7 +173,8 @@ app/
   login/ signup/ account/ admin/
   api/topics/route.js  PDF → topics (server)
   api/slides/route.js  Topic(s) → lessons (server)
-components/            Whiteboard, SlidePlayer, header/footer, landing illustrations
+  api/study/route.js   Lesson → quiz, flashcards, summary, notes (server)
+components/            Whiteboard, SlidePlayer, study tools, header/footer, landing illustrations
 lib/
   gemini.js            The only code that talks to Gemini (server-only)
   validate.js          Schemas and validation for all AI output and input
@@ -187,10 +195,12 @@ low cost per lesson.
 
 ## Roadmap
 
-- [ ] Quiz questions at the end of each lesson
+- [x] Quizzes, flashcards (spaced repetition), summary sheets and notes for every lesson
+- [x] PDF export: A4 cheat sheet, open-note exam notes, short notes, summaries and full lessons
+- [ ] **My resources:** upload PDFs, Word, PowerPoint and notes; generate lessons, mind maps and notes from them
+- [ ] Lessons and study tools from a **YouTube link**
+- [ ] Lessons from your own **video files**
 - [ ] Scanned-PDF support (OCR)
-- [ ] Optional high-quality AI voices
-- [ ] Export a lesson as a video file
 - [ ] Course-level progress tracking and study streaks
 
 ## Creator
