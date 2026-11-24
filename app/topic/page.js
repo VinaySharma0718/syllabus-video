@@ -6,6 +6,8 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import { WritingDoodle } from "@/components/landing/Doodles";
 import SlidePlayer from "@/components/SlidePlayer";
 import { saveLesson, saveProgress, useHistory } from "@/lib/history";
 
@@ -19,8 +21,10 @@ export default function TopicPage() {
 
 function Loading({ text }) {
   return (
-    <div className="loading" role="status">
-      <span className="spinner" aria-hidden="true" /> {text}
+    <div className="container app-main">
+      <div className="loading" role="status">
+        <span className="spinner" aria-hidden="true" /> {text}
+      </div>
     </div>
   );
 }
@@ -89,14 +93,16 @@ function TopicView({ syllabusId, topicIndex }) {
 
   if (!syllabus || !topic) {
     return (
-      <>
-        <h1>Lesson not found</h1>
-        <p className="lead">It may have been deleted, or it was saved in a different browser.</p>
-        <div className="row">
-          <Link href="/history" className="btn">Open history</Link>
-          <Link href="/" className="btn btn-primary">Upload a syllabus</Link>
+      <div className="container container-narrow app-main">
+        <div className="empty">
+          <h1 style={{ fontSize: "1.8rem" }}>We couldn&apos;t find that lesson.</h1>
+          <p>It may have been deleted, or it was saved in a different browser.</p>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            <Link href="/history" className="btn">Open my library</Link>
+            <Link href="/upload" className="btn btn-primary">Upload a syllabus</Link>
+          </div>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -105,34 +111,43 @@ function TopicView({ syllabusId, topicIndex }) {
   const hasPrev = topicIndex > 0;
   const hasNext = topicIndex < syllabus.topics.length - 1;
   const showPlayer = lesson && regenerate === 0;
+  const generating = status === "loading" || (!showPlayer && status === "idle");
 
   return (
-    <>
-      <div className="row">
-        <button type="button" className="btn" onClick={() => router.back()}>← Back</button>
-        <Link href={topicsHref} className="btn">All topics</Link>
+    <div className="container app-main" style={{ paddingTop: 28 }}>
+      <div className="lesson-top">
+        <div>
+          <div className="lesson-crumb">
+            <button type="button" className="back-link" style={{ margin: 0 }} onClick={() => router.back()}>
+              <ArrowLeft size={16} /> Back
+            </button>
+            <span aria-hidden="true">·</span>
+            <Link href={topicsHref}>{syllabus.course || "Course"}</Link>
+            <span aria-hidden="true">·</span>
+            <span>Topic {topicIndex + 1} of {syllabus.topics.length}</span>
+          </div>
+          <h1 className="lesson-title">{topic.title}</h1>
+        </div>
+        <Link href={topicsHref} className="btn btn-sm">All topics</Link>
       </div>
 
-      <p className="breadcrumb">
-        {syllabus.course || "Syllabus"} · Topic {topicIndex + 1} of {syllabus.topics.length}
-      </p>
-      <h1>{topic.title}</h1>
-
-      {(status === "loading" || (!showPlayer && status === "idle")) && (
-        <Loading text="Creating your lesson. This usually takes 10–30 seconds." />
+      {generating && (
+        <div className="generating" role="status" aria-live="polite">
+          <WritingDoodle style={{ width: 200 }} />
+          <h2>Sketching your lesson…</h2>
+          <p>LUMA is writing the slides, picking drawings and preparing the narration.</p>
+          <p style={{ fontSize: "0.9rem" }}>This usually takes 10–30 seconds.</p>
+        </div>
       )}
 
       {status === "error" && (
-        <>
-          <p className="alert alert-error" role="alert">{error}</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setRegenerate((n) => n + 1)}
-          >
-            Try again
+        <div className="generating">
+          <h2>That lesson didn&apos;t come out right.</h2>
+          <p className="alert alert-error" role="alert" style={{ maxWidth: 520 }}>{error}</p>
+          <button type="button" className="btn btn-primary" onClick={() => setRegenerate((n) => n + 1)}>
+            <RotateCcw size={17} /> Try again
           </button>
-        </>
+        </div>
       )}
 
       {showPlayer && status !== "loading" && (
@@ -145,27 +160,27 @@ function TopicView({ syllabusId, topicIndex }) {
         />
       )}
 
-      <div className="topic-nav">
+      <nav className="topic-nav" aria-label="Topics">
         {hasPrev ? (
-          <Link href={topicHref(topicIndex - 1)} className="btn">← Previous topic</Link>
+          <Link href={topicHref(topicIndex - 1)} className="btn btn-sm"><ArrowLeft size={16} /> Previous topic</Link>
         ) : <span />}
         {showPlayer && status !== "loading" && (
           <button
             type="button"
-            className="btn"
+            className="btn btn-ghost btn-sm"
             onClick={() => {
               if (window.confirm("Replace this saved lesson with a newly generated one?")) {
                 setRegenerate((n) => n + 1);
               }
             }}
           >
-            ↻ New version
+            <RotateCcw size={16} /> New version
           </button>
         )}
         {hasNext ? (
-          <Link href={topicHref(topicIndex + 1)} className="btn">Next topic →</Link>
+          <Link href={topicHref(topicIndex + 1)} className="btn btn-sm">Next topic <ArrowRight size={16} /></Link>
         ) : <span />}
-      </div>
-    </>
+      </nav>
+    </div>
   );
 }

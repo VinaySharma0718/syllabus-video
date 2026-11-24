@@ -1,10 +1,12 @@
 "use client";
-// app/history/page.js — the page at "/history": every syllabus you've uploaded on this
-// browser, how many lessons are saved for each, and buttons to open or delete them.
+// app/history/page.js — "My library" at /history: every syllabus uploaded in this browser,
+// how many lessons are saved for each, and buttons to open or delete them.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Library, Plus, Trash2 } from "lucide-react";
 import { clearHistory, deleteSyllabus, useHistory } from "@/lib/history";
+import { BooksDoodle } from "@/components/landing/Doodles";
 
 // Turns a timestamp into something friendly like "23 Nov 2026, 22:15".
 function formatDate(ms) {
@@ -12,46 +14,57 @@ function formatDate(ms) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function HistoryPage() {
+export default function LibraryPage() {
   const history = useHistory();
   const router = useRouter();
 
   if (history === null) {
     return (
-      <div className="loading" role="status">
-        <span className="spinner" aria-hidden="true" /> Loading your history…
+      <div className="container app-main">
+        <div className="loading" role="status">
+          <span className="spinner" aria-hidden="true" /> Loading your library…
+        </div>
       </div>
     );
   }
 
   return (
-    <>
-      <div className="row">
-        <button type="button" className="btn" onClick={() => router.back()}>← Back</button>
-        <Link href="/" className="btn">New upload</Link>
+    <div className="container container-narrow app-main">
+      <button type="button" className="back-link" onClick={() => router.back()}>
+        <ArrowLeft size={16} /> Back
+      </button>
+      <div className="page-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+        <div>
+          <h1>My library</h1>
+          <p>Saved on this device only. Opening a saved lesson uses no AI quota.</p>
+        </div>
+        <Link href="/upload" className="btn btn-primary">
+          <Plus size={18} /> New syllabus
+        </Link>
       </div>
-      <h1>Your history</h1>
-      <p className="lead">
-        Saved on this device only. Opening a saved lesson uses no AI quota.
-      </p>
 
       {history.syllabi.length === 0 ? (
-        <div className="card">
-          <p style={{ marginTop: 0 }}>Nothing here yet. Upload a syllabus to get started.</p>
-          <Link href="/" className="btn btn-primary">Upload a syllabus</Link>
+        <div className="empty">
+          <BooksDoodle style={{ width: 120 }} />
+          <h2 style={{ fontSize: "1.4rem", marginTop: 12 }}>Your library is empty.</h2>
+          <p>Upload a syllabus and your courses and lessons will appear here.</p>
+          <Link href="/upload" className="btn btn-primary">Upload a syllabus</Link>
         </div>
       ) : (
         <>
-          <ul className="history-list">
-            {history.syllabi.map((s) => {
+          <ul className="library-list stagger">
+            {history.syllabi.map((s, i) => {
               const lessonCount = Object.keys(s.lessons).length;
               return (
-                <li key={s.id} className="history-row">
-                  <Link href={`/topics?s=${encodeURIComponent(s.id)}`} className="history-item">
-                    <span className="topic-title">{s.course || s.fileName || "Untitled syllabus"}</span>
-                    <span className="topic-summary">
-                      {s.topics.length} topics · {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"} saved
-                      {s.fileName ? ` · ${s.fileName}` : ""} · {formatDate(s.createdAt)}
+                <li key={s.id} className="library-row" style={{ "--i": Math.min(i, 10) }}>
+                  <Link href={`/topics?s=${encodeURIComponent(s.id)}`} className="library-item">
+                    <span className="library-icon"><Library size={22} /></span>
+                    <span className="library-text">
+                      <strong>{s.course || s.fileName || "Untitled syllabus"}</strong>
+                      <span>
+                        {s.topics.length} topics · {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"} saved
+                        {" · "}{formatDate(s.createdAt)}
+                      </span>
                     </span>
                   </Link>
                   <button
@@ -63,25 +76,26 @@ export default function HistoryPage() {
                       if (window.confirm("Delete this syllabus and its saved lessons?")) deleteSyllabus(s.id);
                     }}
                   >
-                    Delete
+                    <Trash2 size={17} /> Delete
                   </button>
                 </li>
               );
             })}
           </ul>
-          <p style={{ marginTop: 24 }}>
+          <p style={{ marginTop: 28 }}>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-ghost btn-sm"
+              style={{ color: "var(--danger)" }}
               onClick={() => {
                 if (window.confirm("Delete ALL saved syllabi and lessons on this device?")) clearHistory();
               }}
             >
-              Clear all history
+              Clear entire library
             </button>
           </p>
         </>
       )}
-    </>
+    </div>
   );
 }

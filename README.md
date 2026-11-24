@@ -1,4 +1,7 @@
-# Syllabus Video
+# LUMA
+
+*Turn your syllabus into something you can see.*
+
 
 Upload a syllabus PDF → get a list of topics → pick one → watch a narrated slideshow
 (slides + your browser's built-in voice). Free to run: Next.js on Vercel Hobby, Google Gemini

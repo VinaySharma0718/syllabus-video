@@ -11,6 +11,7 @@
 //  • Pause then Play continues from the sentence you paused on (not the start of the slide).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Settings2 } from "lucide-react";
 import WhiteboardSlide, { buildSteps } from "./Whiteboard";
 
 const RATES = [0.75, 1, 1.25, 1.5];
@@ -330,8 +331,12 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   // user asked their device for less motion).
   const instant = !playing || !supported || reducedMotion;
 
+  // Live caption: the sentence the narrator is saying right now.
+  const sentences = splitIntoSentences(slide.narration);
+  const caption = playing && spoken && spoken.slide === index ? sentences[spoken.sentence] : null;
+
   return (
-    <div>
+    <div className="player">
       {supported === false && (
         <p className="alert alert-warn" role="status">
           Your browser doesn&apos;t support spoken narration. You can still read the slides
@@ -339,12 +344,23 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         </p>
       )}
 
-      <div className="slide-count">
-        Slide {index + 1} of {slides.length}
+      {/* Slide progress: one segment per slide; click a segment to jump to that slide. */}
+      <div className="player-progress" role="group" aria-label="Slides">
+        {slides.map((s, i) => (
+          <button
+            key={i}
+            type="button"
+            className={i === index ? "current" : i < index ? "done" : ""}
+            aria-label={`Slide ${i + 1}: ${s.title}`}
+            aria-current={i === index ? "step" : undefined}
+            onClick={() => goTo(i)}
+          />
+        ))}
       </div>
+
       {/* aria-live tells screen readers to announce the new slide when it changes.
           All AI text is rendered as plain React text, so it can never run as code. */}
-      <section aria-live="polite" aria-label={slide.title}>
+      <section className="player-board" aria-live="polite" aria-label={slide.title}>
         {/* key = slide number: a new slide gets a fresh board. Pausing does NOT reset it. */}
         <WhiteboardSlide
           key={index}
@@ -357,80 +373,100 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         />
       </section>
 
-      <div className="progress" aria-hidden="true">
-        {slides.map((_, i) => (
-          <span key={i} className={i <= index ? "done" : ""} />
-        ))}
-      </div>
-
-      <div className="controls">
-        <button type="button" className="btn" onClick={() => goTo(index - 1)} disabled={index === 0}>
-          ◀ Previous
-        </button>
-        {supported && (
-          <button type="button" className="btn btn-primary" onClick={togglePlay}>
-            {playing ? "❚❚ Pause" : finished ? "↻ Replay" : "▶ Play"}
-          </button>
+      {/* Captions */}
+      <div className={`caption-bar ${caption ? "" : "idle"}`} aria-live="off">
+        {caption ? (
+          <>
+            <span className="cc" aria-hidden="true">CC</span>
+            <span>{caption}</span>
+          </>
+        ) : finished ? (
+          "Lesson complete. Press replay to watch it again."
+        ) : supported === false ? (
+          "Narration isn't available in this browser. Open the transcript below to read along."
+        ) : playing ? (
+          "…"
+        ) : (
+          "Press play to start the narrated lesson."
         )}
-        <button type="button" className="btn" onClick={() => goTo(index + 1)} disabled={isLast}>
-          Next ▶
-        </button>
       </div>
 
-      {speechError && (
-        <p className="alert alert-error" role="alert">
-          {speechError}
-        </p>
-      )}
-
-      {supported && (
-        <div className="settings">
-          <label>
-            Voice
-            <select
-              value={voiceURI}
-              onChange={(e) => {
-                setVoiceURI(e.target.value);
-                saveSetting("voiceURI", e.target.value);
-              }}
+      {/* Controls: one rounded bar, whiteboard stays the star. */}
+      <div className="controls">
+        <div className="controls-group main">
+          <button type="button" className="icon-btn" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Previous slide">
+            <ChevronLeft size={22} />
+          </button>
+          {supported && (
+            <button
+              type="button"
+              className="play-btn"
+              onClick={togglePlay}
+              aria-label={playing ? "Pause" : finished ? "Replay lesson" : "Play"}
             >
-              <option value="">Auto{bestVoice ? ` — ${bestVoice.name}` : ""}</option>
-              {voices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Speed
-            <select
-              value={rate}
-              onChange={(e) => {
-                setRate(Number(e.target.value));
-                saveSetting("rate", e.target.value);
-              }}
-            >
-              {RATES.map((r) => (
-                <option key={r} value={r}>
-                  {r}×
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="tip">Voice and speed changes apply from the next sentence.</span>
+              {playing ? <Pause size={24} fill="currentColor" /> : finished ? <RotateCcw size={24} /> : <Play size={24} fill="currentColor" style={{ marginLeft: 3 }} />}
+            </button>
+          )}
+          <button type="button" className="icon-btn" onClick={() => goTo(index + 1)} disabled={isLast} aria-label="Next slide">
+            <ChevronRight size={22} />
+          </button>
+          <span className="slide-counter" aria-live="polite">
+            {index + 1} / {slides.length}
+          </span>
         </div>
-      )}
 
-      {supported && bestVoice && voiceScore(bestVoice) < 6 && (
-        <p className="tip">
-          Tip: for the most natural free voices, open this site in Microsoft Edge.
-        </p>
-      )}
+        {supported && (
+          <div className="controls-group">
+            <div className="speed-group" role="group" aria-label="Playback speed">
+              {RATES.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={rate === r}
+                  onClick={() => {
+                    setRate(r);
+                    saveSetting("rate", String(r));
+                  }}
+                >
+                  {r}×
+                </button>
+              ))}
+            </div>
+            {/* Voice settings in a small pop-up (a native <details>: keyboard friendly, no extra code). */}
+            <details className="voice-menu">
+              <summary className="icon-btn" aria-label="Voice settings">
+                <Settings2 size={20} />
+              </summary>
+              <div className="voice-panel">
+                <label htmlFor="voice-select">Narrator voice</label>
+                <select
+                  id="voice-select"
+                  value={voiceURI}
+                  onChange={(e) => {
+                    setVoiceURI(e.target.value);
+                    saveSetting("voiceURI", e.target.value);
+                  }}
+                >
+                  <option value="">Auto{bestVoice ? ` — ${bestVoice.name}` : ""}</option>
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name} ({v.lang})
+                    </option>
+                  ))}
+                </select>
+                <p className="tip">Voice and speed changes apply from the next sentence.</p>
+                {bestVoice && voiceScore(bestVoice) < 6 && (
+                  <p className="tip">Tip: Microsoft Edge has the most natural free voices.</p>
+                )}
+              </div>
+            </details>
+          </div>
+        )}
+      </div>
 
-      {/* The narration as text: useful without speech, for deaf users, and for revision. */}
-      <details className="narration" open={supported === false}>
-        <summary>Show narration text</summary>
+      {/* The full narration as text: for reading along, for deaf users, and for revision. */}
+      <details className="transcript" open={supported === false}>
+        <summary>Transcript</summary>
         <p>{slide.narration}</p>
       </details>
     </div>

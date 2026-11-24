@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ICONS } from "./icons";
 
 // Marker colours used for the drawings, in turn.
-const MARKERS = ["#1f2937", "#2563eb", "#dc2626", "#059669"];
+const MARKERS = ["#111111", "#2f7fc1", "#111111", "#2f7fc1"]; // LUMA ink black + marker blue
 
 /** Turn a slide into the ordered list of things to draw. */
 export function buildSteps(slide) {
@@ -142,10 +142,10 @@ export default function WhiteboardSlide({ slide, slideIndex, revealTarget, insta
       {/* The marker pen: an original, simple drawing (tip at the bottom-left). */}
       <svg ref={penRef} className="wb-pen" width="90" height="90" viewBox="0 0 90 90" aria-hidden="true">
         <g transform="rotate(-45 4 86)">
-          <polygon points="4,86 17,80 17,92" fill="#111827" />
-          <rect x="17" y="78" width="12" height="16" fill="#e5e7eb" stroke="#111827" strokeWidth="1.5" />
-          <rect x="29" y="76" width="56" height="20" rx="5" fill="#2563eb" stroke="#111827" strokeWidth="1.5" />
-          <rect x="70" y="76" width="15" height="20" rx="5" fill="#1e3a8a" />
+          <polygon points="4,86 17,80 17,92" fill="#111111" />
+          <rect x="17" y="78" width="12" height="16" fill="#ffffff" stroke="#111111" strokeWidth="1.5" />
+          <rect x="29" y="76" width="56" height="20" rx="5" fill="#A8D4F5" stroke="#111111" strokeWidth="1.5" />
+          <rect x="70" y="76" width="15" height="20" rx="5" fill="#111111" />
         </g>
       </svg>
     </div>

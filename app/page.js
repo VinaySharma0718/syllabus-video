@@ -1,134 +1,179 @@
-"use client";
-// app/page.js — the home page at "/": pick a PDF and upload it.
-// "use client" (the line above) means this component runs in the BROWSER, because it needs
-// clicks, a file picker, and changing state. Without it, it would run only on the server.
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+// app/page.js — LUMA's landing page at "/". A server component (no "use client"): it's static
+// content, so Next.js can pre-build it into fast HTML. Only <Reveal> runs in the browser.
 import Link from "next/link";
-import { addSyllabus, useHistory } from "@/lib/history";
+import {
+  ArrowRight,
+  AudioLines,
+  Gauge,
+  ListTree,
+  PenLine,
+  Shapes,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
+import Reveal from "@/components/ui/Reveal";
+import HeroIllustration from "@/components/landing/HeroIllustration";
+import {
+  ArrowDoodle,
+  BooksDoodle,
+  BulbDoodle,
+  ChooseDoodle,
+  UploadDoodle,
+  WatchDoodle,
+} from "@/components/landing/Doodles";
 
-const MAX_BYTES = 4 * 1024 * 1024; // keep in sync with the server limit in api/topics/route.js
+const STEPS = [
+  { title: "Upload your syllabus", text: "Upload your course syllabus in PDF format.", Art: UploadDoodle },
+  { title: "Choose your topic", text: "LUMA automatically identifies the topics covered in your course.", Art: ChooseDoodle },
+  { title: "Watch and learn", text: "Generate narrated whiteboard lessons with animated drawings and explanations.", Art: WatchDoodle },
+];
 
-export default function UploadPage() {
-  // React "state": values that, when changed, make React redraw the page.
-  const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const router = useRouter(); // lets us move to another page in code
-  const history = useHistory(); // null until the browser has loaded it
+const FEATURES = [
+  { Icon: Sparkles, title: "AI-Powered Lessons", text: "Generate structured lessons from your course syllabus." },
+  { Icon: PenLine, title: "Animated Whiteboards", text: "Watch concepts being illustrated as they are explained." },
+  { Icon: AudioLines, title: "Natural Narration", text: "Listen to lessons using browser-based speech synthesis." },
+  { Icon: Shapes, title: "Visual Explanations", text: "Understand difficult concepts through drawings and diagrams." },
+  { Icon: ListTree, title: "Structured Learning", text: "Break an entire course into manageable topics." },
+  { Icon: Gauge, title: "Learn at Your Pace", text: "Navigate slides and control lesson playback." },
+];
 
-  function handleFileChange(event) {
-    setError("");
-    const chosen = event.target.files?.[0] || null;
-    // Quick checks in the browser give instant feedback. The SERVER checks again, because
-    // anyone can bypass browser code — browser checks are for convenience, not security.
-    if (chosen && chosen.type !== "application/pdf") {
-      setError("Please choose a PDF file.");
-      setFile(null);
-      return;
-    }
-    if (chosen && chosen.size > MAX_BYTES) {
-      setError("That file is larger than 4 MB. Please choose a smaller PDF.");
-      setFile(null);
-      return;
-    }
-    setFile(chosen);
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault(); // stop the browser's default "reload the page" form behaviour
-    if (!file) {
-      setError("Please choose a PDF first.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-
-    try {
-      // FormData packs the file the same way a classic HTML form upload would.
-      const body = new FormData();
-      body.append("file", file);
-
-      // fetch sends an HTTP request to OUR server (never to Google directly).
-      const response = await fetch("/api/topics", { method: "POST", body });
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        setError(data.error || "Something went wrong. Please try again.");
-        return;
-      }
-
-      // No database: save it in this browser's history (localStorage), then open it.
-      const id = addSyllabus({ course: data.course, topics: data.topics, fileName: file.name });
-      router.push(`/topics?s=${encodeURIComponent(id)}`);
-    } catch {
-      setError("Couldn't reach the server. Check your internet connection and try again.");
-    } finally {
-      setLoading(false); // runs whether it worked or failed
-    }
-  }
-
+export default function LandingPage() {
   return (
     <>
-      <h1>Turn your syllabus into narrated lessons</h1>
-      <p className="lead">
-        Upload a course syllabus (PDF, up to 4 MB). We&apos;ll list its topics, and you can
-        pick any topic to watch a short narrated slideshow about it.
-      </p>
-
-      <form onSubmit={handleSubmit} className="card">
-        <label className="dropzone">
-          <strong>Choose your syllabus PDF</strong>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={handleFileChange}
-            disabled={loading}
-          />
-          {file && <span className="file-name">Selected: {file.name}</span>}
-        </label>
-
-        <button type="submit" className="btn btn-primary" disabled={!file || loading}>
-          {loading ? "Reading your syllabus…" : "Find topics"}
-        </button>
-
-        {loading && (
-          <div className="loading" role="status">
-            <span className="spinner" aria-hidden="true" />
-            Extracting topics. This usually takes 5–20 seconds.
+      {/* ---------- Hero (split screen) ---------- */}
+      <section className="hero" id="home">
+        <div className="container hero-grid">
+          <div className="hero-copy">
+            <div className="hero-in">
+              <span className="eyebrow">
+                <Sparkles size={15} /> AI-powered visual learning
+              </span>
+            </div>
+            <div className="hero-in" style={{ "--delay": "0.08s" }}>
+              <h1>
+                Your syllabus,
+                <br />
+                <span className="marker">reimagined.</span>
+              </h1>
+            </div>
+            <div className="hero-in" style={{ "--delay": "0.16s" }}>
+              <p className="hero-lead">
+                Turn your course materials into engaging, narrated whiteboard lessons. Upload your
+                syllabus, choose a topic, and let LUMA bring learning to life.
+              </p>
+            </div>
+            <div className="hero-in hero-actions" style={{ "--delay": "0.24s" }}>
+              <Link href="/upload" className="btn btn-primary btn-lg">
+                Start Learning <ArrowRight size={18} className="arrow" />
+              </Link>
+              <Link href="/#how-it-works" className="btn btn-lg">
+                See How It Works
+              </Link>
+            </div>
+            <div className="hero-in" style={{ "--delay": "0.32s" }}>
+              <p className="hero-note">
+                <ShieldCheck size={18} /> Free to use · No account needed · Your files aren&apos;t stored
+              </p>
+            </div>
           </div>
-        )}
-
-        {/* AI/server text is shown as plain text: React escapes it, so it can't run as code. */}
-        {error && (
-          <p className="alert alert-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-
-      {/* Recently uploaded syllabi, so students can jump straight back in. */}
-      {history && history.syllabi.length > 0 && (
-        <section className="recent">
-          <div className="row-between">
-            <h2>Continue where you left off</h2>
-            <Link href="/history">See all history →</Link>
+          <div className="hero-art">
+            <div className="hero-art-bg" aria-hidden="true" />
+            <HeroIllustration />
           </div>
-          <ul className="history-list">
-            {history.syllabi.slice(0, 3).map((s) => (
-              <li key={s.id}>
-                <Link href={`/topics?s=${encodeURIComponent(s.id)}`} className="history-item">
-                  <span className="topic-title">{s.course || s.fileName || "Untitled syllabus"}</span>
-                  <span className="topic-summary">
-                    {s.topics.length} topics · {Object.keys(s.lessons).length} lessons saved
-                  </span>
-                </Link>
-              </li>
+        </div>
+      </section>
+
+      {/* ---------- How it works ---------- */}
+      <section className="section" id="how-it-works">
+        <div className="container">
+          <Reveal className="section-head center">
+            <span className="eyebrow">How it works</span>
+            <h2 className="section-title">
+              From syllabus to <span className="marker">understanding.</span>
+            </h2>
+          </Reveal>
+          <ol className="steps">
+            {STEPS.map(({ title, text, Art }, i) => (
+              <Reveal as="li" key={title} delay={i * 0.12} className="step">
+                <div className="step-art">
+                  <span className="step-num">{i + 1}</span>
+                  <Art />
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                {i < STEPS.length - 1 && <ArrowDoodle className="step-connector" />}
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ---------- Features ---------- */}
+      <section className="section section-soft" id="features">
+        <div className="container">
+          <Reveal className="section-head">
+            <span className="eyebrow">Features</span>
+            <h2 className="section-title">
+              Everything you need to <span className="marker">understand</span> better.
+            </h2>
+          </Reveal>
+          <ul className="features">
+            {FEATURES.map(({ Icon, title, text }, i) => (
+              <Reveal as="li" key={title} delay={(i % 3) * 0.08} className="feature">
+                <div className="feature-icon">
+                  <Icon size={24} strokeWidth={2} />
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </Reveal>
             ))}
           </ul>
-        </section>
-      )}
+        </div>
+      </section>
+
+      {/* ---------- About ---------- */}
+      <section className="section" id="about">
+        <div className="container about">
+          <Reveal>
+            <span className="eyebrow">About LUMA</span>
+            <h2 className="section-title">
+              Learning should be something you can <span className="marker">see.</span>
+            </h2>
+          </Reveal>
+          <Reveal delay={0.1} className="about-copy">
+            <p>
+              A syllabus tells you <em>what</em> you&apos;ll study, but rarely helps you picture it.
+              LUMA reads your course outline, finds the topics inside it, and explains each one the
+              way a great tutor would at a whiteboard: drawing as they talk.
+            </p>
+            <p>
+              It runs on free tools: your PDF is read in memory and never saved (only its text is
+              sent to Google&apos;s Gemini to plan lessons), your lessons are kept on your own device,
+              and narration uses your browser&apos;s built-in voice.
+            </p>
+            <div className="about-facts">
+              <div className="fact"><strong>3</strong><span>steps from PDF to lesson</span></div>
+              <div className="fact"><strong>5–8</strong><span>slides per lesson</span></div>
+              <div className="fact"><strong>$0</strong><span>to use, no sign-up</span></div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ---------- Final CTA ---------- */}
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <Reveal className="cta">
+            <BulbDoodle className="cta-doodle right float" />
+            <BooksDoodle className="cta-doodle left float d2" />
+            <h2>Ready to see learning differently?</h2>
+            <p>Your next lesson is just one upload away.</p>
+            <Link href="/upload" className="btn btn-primary btn-lg">
+              Get Started <ArrowRight size={18} className="arrow" />
+            </Link>
+          </Reveal>
+        </div>
+      </section>
     </>
   );
 }

@@ -1,35 +1,30 @@
-// app/layout.js — the "frame" around every page: <html>, <body>, the header.
+// app/layout.js — the frame around every page: fonts, header, footer.
 // Next.js wraps every page.js inside this automatically.
 import "./globals.css";
-import Link from "next/link";
-import { Patrick_Hand } from "next/font/google";
+import { Inter, Outfit, Patrick_Hand } from "next/font/google";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 
-// A free handwriting font from Google Fonts. Next.js downloads it at build time and serves it
-// from our own site, so visitors' browsers never contact Google for it (better privacy).
-const handwriting = Patrick_Hand({ weight: "400", subsets: ["latin"], variable: "--font-hand" });
+// Free Google Fonts. Next.js downloads them at build time and serves them from our own site,
+// so visitors' browsers never contact Google for them (faster and more private).
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" }); // headings
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" }); // body text
+const handwriting = Patrick_Hand({ weight: "400", subsets: ["latin"], variable: "--font-hand-raw", display: "swap" }); // whiteboard
 
-// Next.js turns this into the <title> and description tags for search engines and tabs.
 export const metadata = {
-  title: "Syllabus Video",
-  description: "Upload a syllabus PDF and get narrated slideshows for each topic.",
+  title: "LUMA — Turn your syllabus into something you can see",
+  description:
+    "LUMA turns your course syllabus into narrated, animated whiteboard lessons. Upload a PDF, pick a topic, and watch it come to life.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={handwriting.variable}>
+    <html lang="en" className={`${outfit.variable} ${inter.variable} ${handwriting.variable}`}>
       <body>
-        <header className="site-header">
-          {/* <Link> is Next.js's version of <a>: it switches pages without a full reload. */}
-          <Link href="/" className="brand">
-            🎓 Syllabus Video
-          </Link>
-          <nav className="site-nav">
-            <Link href="/">New upload</Link>
-            <Link href="/history">History</Link>
-          </nav>
-        </header>
+        <SiteHeader />
         {/* "children" is whichever page.js matches the current URL. */}
-        <main className="container">{children}</main>
+        <main>{children}</main>
+        <SiteFooter />
       </body>
     </html>
   );
