@@ -21,6 +21,11 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${outfit.variable} ${inter.variable} ${handwriting.variable}`}>
+      <head>
+        {/* Public (non-secret) settings for the browser's Supabase client; see lib/supabase.js. */}
+        <meta name="luma-supabase-url" content={process.env.NEXT_PUBLIC_SUPABASE_URL || ""} />
+        <meta name="luma-supabase-key" content={process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""} />
+      </head>
       <body>
         <SiteHeader />
         {/* "children" is whichever page.js matches the current URL. */}
