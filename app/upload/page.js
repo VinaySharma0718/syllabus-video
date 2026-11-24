@@ -240,6 +240,13 @@ export default function UploadPage() {
         </>
       )}
 
+      {phase === "pick" && (
+        <p className="resources-cta">
+          Have lecture slides, notes or a textbook instead?{" "}
+          <Link href="/resources" className="text-link">Build a course from your resources <ArrowRight size={15} /></Link>
+        </p>
+      )}
+
       {phase === "pick" && recent.length > 0 && (
         <section className="recent">
           <div className="recent-head">

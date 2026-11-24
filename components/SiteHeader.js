@@ -16,6 +16,7 @@ const MARKETING = [
 const APP = [
   { href: "/explore", label: "Explore" },
   { href: "/history", label: "My library" },
+  { href: "/resources", label: "My resources" },
   { href: "/upload", label: "New syllabus" },
 ];
 

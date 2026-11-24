@@ -54,6 +54,15 @@ voices already built into the student's browser, and accounts live in Supabase.
 - **Notes for exams:** an **A4 cheat sheet**, detailed **open-note exam notes**, and **short notes**.
 - **Download as PDF:** every sheet, and the whole lesson (one slide per page, with narration), via the browser's "Save as PDF".
 
+**My resources** (signed-in)
+- Upload up to 5 files (PDF, Word `.docx`, PowerPoint `.pptx`, text/Markdown; 20 MB each) straight to private storage.
+- LUMa reads them, deletes the uploads, and builds a course: title, topics and a **mind map**.
+- Lessons for these courses are written from the most relevant passages of **your** material; quizzes and notes follow.
+- Your files' text stays private to you, even if you share the course.
+
+**Mind maps**
+- Every course has a whiteboard-style mind map that draws itself in, downloadable as a landscape PDF.
+
 **Accounts and sharing**
 - **Accounts.** Sign up / log in; courses, lessons and "continue from slide N" progress follow you across devices.
 - **Guest mode.** No account needed to try it; guest work is saved on the device and moved into the account automatically on sign-up.
@@ -92,7 +101,7 @@ flowchart LR
 | Framework | [Next.js 16](https://nextjs.org) (App Router), React 19, plain JavaScript |
 | Styling | Hand-written CSS design system (Outfit, Inter and Patrick Hand via `next/font`) |
 | AI | [Google Gemini](https://ai.google.dev) via the official `@google/genai` SDK, structured JSON output |
-| PDF | [`unpdf`](https://github.com/unjs/unpdf) (serverless-friendly PDF.js) |
+| Documents | [`unpdf`](https://github.com/unjs/unpdf) for PDF, [`fflate`](https://github.com/101arrowz/fflate) to read Word/PowerPoint |
 | Accounts & data | [Supabase](https://supabase.com) (Postgres, Auth, Row Level Security) |
 | Voice | Web Speech API (`speechSynthesis`), in the browser |
 | Icons & art | [Lucide](https://lucide.dev) icons, original hand-drawn SVG illustrations |
@@ -174,10 +183,12 @@ app/
   api/topics/route.js  PDF → topics (server)
   api/slides/route.js  Topic(s) → lessons (server)
   api/study/route.js   Lesson → quiz, flashcards, summary, notes (server)
+  api/resources/route.js  Your files → course, topics, mind map (server)
 components/            Whiteboard, SlidePlayer, study tools, header/footer, landing illustrations
 lib/
   gemini.js            The only code that talks to Gemini (server-only)
   validate.js          Schemas and validation for all AI output and input
+  extract.js excerpt.js  Read PDF/Word/PowerPoint/text safely; pick relevant passages (server)
   rateLimit.js quota.js requestGuard.js   Abuse protection (server-only)
   supabase.js auth.js library.js history.js   Accounts and data (browser)
 supabase/              SQL: schema, security policies, allowance, hardening
@@ -197,7 +208,8 @@ low cost per lesson.
 
 - [x] Quizzes, flashcards (spaced repetition), summary sheets and notes for every lesson
 - [x] PDF export: A4 cheat sheet, open-note exam notes, short notes, summaries and full lessons
-- [ ] **My resources:** upload PDFs, Word, PowerPoint and notes; generate lessons, mind maps and notes from them
+- [x] **My resources:** build a course from your own PDFs, Word, PowerPoint and text files, with lessons written from your material
+- [x] Mind maps for every course (AI-drawn for resource courses), downloadable as PDF
 - [ ] Lessons and study tools from a **YouTube link**
 - [ ] Lessons from your own **video files**
 - [ ] Scanned-PDF support (OCR)

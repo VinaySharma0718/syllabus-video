@@ -3,9 +3,11 @@
 // The course may live in this browser (guest), in your account, or be someone's public share.
 
 import { Suspense, useState } from "react";
+import MindMap, { mindmapFromTopics } from "@/components/MindMap";
+import usePrint from "@/components/study/usePrint";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, FileText, Globe, Lock, Play, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, Download, FileText, Globe, LayoutGrid, Lock, Network, Play, User } from "lucide-react";
 import { isAdmin, useAuth } from "@/lib/auth";
 import { setVisibility, useCourse } from "@/lib/library";
 import QuotaNote from "@/components/QuotaNote";
@@ -36,6 +38,8 @@ function Topics() {
   const auth = useAuth();
   const { status, course } = useCourse(courseId);
   const [visError, setVisError] = useState("");
+  const [view, setView] = useState("topics"); // topics | map
+  const { print, portal } = usePrint();
   const [busy, setBusy] = useState(false);
 
   if (status === "loading") return <Loading />;
@@ -112,10 +116,44 @@ function Topics() {
         )}
         {visError && <p className="alert alert-error" role="alert">{visError}</p>}
 
-        <p>Pick a topic and LUMa will create a narrated whiteboard lesson for it.</p>
+        <p>
+          {course.kind === "resources"
+            ? "Built from your own materials. Pick a topic for a narrated whiteboard lesson written from your notes."
+            : "Pick a topic and LUMa will create a narrated whiteboard lesson for it."}
+        </p>
       </div>
 
-      <ul className="topic-grid stagger">
+      <div className="view-toggle">
+        <div className="speed-group" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "topics"} onClick={() => setView("topics")}><LayoutGrid size={15} /> Topics</button>
+          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}><Network size={15} /> Mind map</button>
+        </div>
+        {view === "map" && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              print(
+                <div className="mindmap-print">
+                  <h2>{course.course}</h2>
+                  <MindMap map={course.mindmap || mindmapFromTopics(course.course, course.topics)} className="static" />
+                </div>
+              )
+            }
+          >
+            <Download size={16} /> Download PDF
+          </button>
+        )}
+      </div>
+
+      {view === "map" && (
+        <div className="mindmap-frame">
+          <MindMap map={course.mindmap || mindmapFromTopics(course.course, course.topics)} />
+        </div>
+      )}
+      {portal}
+
+      <ul className="topic-grid stagger" hidden={view !== "topics"}>
         {course.topics.map((topic, index) => {
           const lesson = course.lessons[topic.title];
           const progressText =

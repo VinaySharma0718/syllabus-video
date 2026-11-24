@@ -110,7 +110,8 @@ function TopicView({ courseId, topicIndex }) {
         const { course: c, auth: a } = latest.current;
 
         // 1) Free: reuse an existing lesson on the same topic (unless you asked for a new version).
-        if (regenerate === 0) {
+        // (Not for courses built from your own files: those lessons should come from YOUR notes.)
+        if (regenerate === 0 && c.kind !== "resources") {
           const reused = await findReusableLesson(topicTitle, c.id);
           if (controller.signal.aborted) return;
           if (reused) {
@@ -132,7 +133,7 @@ function TopicView({ courseId, topicIndex }) {
         const response = await fetch("/api/slides", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-          body: JSON.stringify({ topics, course: courseName }),
+          body: JSON.stringify({ topics, course: courseName, courseId: c.kind === "resources" ? c.id : undefined }),
           signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));
