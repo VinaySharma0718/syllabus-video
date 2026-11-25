@@ -9,10 +9,9 @@ const nextConfig = {
     // Kept from the original project setup (lets `next dev` keep AGENTS.md up to date).
     agentFeedback: true,
   },
-  // Kept from create-next-app. With this on, Next.js keeps recently visited pages
-  // mounted-but-hidden, so components must clean up (our SlidePlayer stops speech).
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents is deliberately OFF. With it on, Next.js keeps recently visited pages
+  // mounted-but-hidden in the background. LUMa doesn't use its caching features, and keeping
+  // heavy pages (whiteboards, mind maps) alive made the app feel sluggish and glitchy.
 
   // Security headers sent with every response. Each one closes a common browser hole.
   async headers() {

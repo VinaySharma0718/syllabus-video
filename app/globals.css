@@ -888,3 +888,8 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
 .yt-preview { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .yt-preview img { border-radius: 10px; border: 1.5px solid var(--border); width: 240px; height: auto; }
 .yt-preview p { flex: 1; min-width: 220px; font-size: 0.92rem; }
+/* Header order: when logged out, "Log in" sits before the main button; logged in, the account
+   chip sits at the far right after it. */
+.nav { gap: 28px; }
+.nav-account:has(.nav-login) { order: -1; }
+.nav-links { order: -2; }

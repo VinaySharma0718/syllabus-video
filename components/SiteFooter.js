@@ -18,7 +18,7 @@ export default function SiteFooter() {
             <li><Link href="/#features">Features</Link></li>
             <li><Link href="/explore">Explore</Link></li>
             <li><Link href="/upload">Start learning</Link></li>
-            <li><Link href="/login">Log in</Link></li>
+            <li><Link href="/history">My library</Link></li>
           </ul>
         </div>
         <div className="footer-bottom">

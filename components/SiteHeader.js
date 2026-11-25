@@ -65,12 +65,14 @@ export default function SiteHeader() {
               </li>
             ))}
           </ul>
-          <div className="nav-account">{accountLinks}</div>
+          {/* Landing page: the main button first, then your account at the far right.
+              Logged in, the main button takes you back to your library. */}
           {isLanding && (
-            <Link href="/upload" className="btn btn-primary btn-sm nav-cta">
-              Start learning <ArrowRight size={16} className="arrow" />
+            <Link href={loggedIn ? "/history" : "/upload"} className="btn btn-primary btn-sm nav-cta">
+              {loggedIn ? "My library" : "Start learning"} <ArrowRight size={16} className="arrow" />
             </Link>
           )}
+          <div className="nav-account">{accountLinks}</div>
           <details className="menu" ref={menuRef}>
             <summary aria-label="Open menu"><Menu size={24} /></summary>
             <div className="menu-panel">
@@ -87,7 +89,9 @@ export default function SiteHeader() {
                 <Link href="/account" onClick={closeMenu}>Account ({name})</Link>
               )}
               {isLanding && (
-                <Link href="/upload" className="btn btn-primary btn-sm" onClick={closeMenu}>Start learning</Link>
+                <Link href={loggedIn ? "/history" : "/upload"} className="btn btn-primary btn-sm" onClick={closeMenu}>
+                  {loggedIn ? "My library" : "Start learning"}
+                </Link>
               )}
             </div>
           </details>
