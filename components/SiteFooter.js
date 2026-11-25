@@ -10,7 +10,7 @@ export default function SiteFooter() {
           <div>
             <Logo />
             <p className="footer-about">
-              Narrated whiteboard lessons made from your course syllabus.
+              Narrated whiteboard lessons, quizzes, flashcards, mind maps and notes, made from your course material.
             </p>
           </div>
           <ul className="footer-links">

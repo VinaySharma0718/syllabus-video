@@ -11,6 +11,7 @@ import { accountsEnabled, isAdmin, useAuth } from "@/lib/auth";
 const MARKETING = [
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#features", label: "Features" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/explore", label: "Explore" },
 ];
 const APP = [

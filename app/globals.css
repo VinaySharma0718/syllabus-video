@@ -893,3 +893,35 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
 .nav { gap: 28px; }
 .nav-account:has(.nav-login) { order: -1; }
 .nav-links { order: -2; }
+
+/* Landing: what goes in → what comes out */
+.io { display: grid; grid-template-columns: 0.9fr auto 1.3fr; gap: 28px; align-items: center; }
+.io-col { background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: 28px; height: 100%; }
+.io-head { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue-ink); margin-bottom: 18px; }
+.io-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }
+.io-list li { display: flex; gap: 14px; align-items: flex-start; }
+.io-list strong { display: block; font-family: var(--font-heading); font-size: 1.08rem; }
+.io-list span span { color: var(--muted); font-size: 0.93rem; }
+.io-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--bg-soft); border: 1.5px solid var(--ink); display: grid; place-items: center; flex: none; }
+.io-icon.blue { background: var(--blue-soft); }
+.io-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 22px; }
+.io-grid li { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; align-items: start; }
+.io-grid .io-icon { grid-row: span 2; }
+.io-grid strong { font-family: var(--font-heading); font-size: 1.05rem; }
+.io-grid li > span:last-child { color: var(--muted); font-size: 0.9rem; }
+.io-arrow { width: 64px; }
+@media (max-width: 920px) {
+  .io { grid-template-columns: 1fr; }
+  .io-arrow { justify-self: center; transform: rotate(90deg); }
+}
+@media (max-width: 520px) { .io-grid { grid-template-columns: 1fr; } .io-col { padding: 22px 18px; } }
+
+/* Landing: FAQ */
+.faq { display: grid; gap: 12px; }
+.faq details { background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 0 20px; transition: border-color 0.2s; }
+.faq details[open] { border-color: var(--ink); }
+.faq summary { list-style: none; cursor: pointer; padding: 18px 28px 18px 0; position: relative; font: 700 1.08rem var(--font-heading); }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); font: 400 1.5rem var(--font-body); color: var(--blue-ink); transition: transform 0.2s; }
+.faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.faq p { color: var(--muted); padding-bottom: 18px; margin-top: -4px; }
