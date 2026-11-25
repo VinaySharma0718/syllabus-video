@@ -5,7 +5,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, FileText, Globe, Lock, Presentation, Type, X } from "lucide-react";
+import { ArrowRight, Check, FileText, Film, Globe, Lock, PlayCircle, Presentation, Type, X } from "lucide-react";
+import { canonicalYouTube, youTubeId } from "@/lib/youtube";
 import { useAuth } from "@/lib/auth";
 import { authHeaders, refreshQuota } from "@/lib/library";
 import { getSupabase } from "@/lib/supabase";
@@ -22,6 +23,17 @@ const TYPES = {
   md: { mime: "text/markdown", label: "Markdown", Icon: Type },
 };
 const STEPS = ["Uploading your files", "Reading your materials", "Planning topics and a mind map", "Saving your course"];
+const VIDEO_STEPS = ["Uploading your video", "Watching the video", "Writing timestamped notes", "Planning topics and a mind map"];
+const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+const MEDIA = {
+  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+  mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav",
+};
+const MODES = [
+  { id: "files", label: "Files", Icon: FileText },
+  { id: "youtube", label: "YouTube link", Icon: PlayCircle },
+  { id: "video", label: "Video file", Icon: Film },
+];
 
 const extOf = (name) => name.toLowerCase().split(".").pop();
 const formatSize = (b) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
@@ -45,6 +57,11 @@ export default function ResourcesPage() {
   const [uploaded, setUploaded] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mode, setMode] = useState("files"); // files | youtube | video
+  const [ytUrl, setYtUrl] = useState("");
+  const [media, setMedia] = useState(null);
+  const ytCanonical = canonicalYouTube(ytUrl);
+  const steps = mode === "files" ? STEPS : VIDEO_STEPS;
 
   function add(list) {
     setError("");
@@ -118,6 +135,91 @@ export default function ResourcesPage() {
     }
   }
 
+  // YouTube link or a video/audio file → /api/video.
+  async function buildVideo() {
+    setPhase("working");
+    setError("");
+    const sb = getSupabase();
+    let path = null;
+    try {
+      let payload;
+      if (mode === "youtube") {
+        setStep(1);
+        payload = { source: "youtube", url: ytCanonical };
+      } else {
+        setStep(0);
+        path = `${auth.user.id}/${crypto.randomUUID()}/${safeName(media.name)}`;
+        const { error: upErr } = await sb.storage
+          .from("resources")
+          .upload(path, media, { contentType: MEDIA[extOf(media.name)], upsert: false });
+        if (upErr) throw new Error(upErr.message?.toLowerCase().includes("mime") ? "That video type isn't allowed yet (the site owner needs to run supabase/video.sql)." : "Uploading your video failed. Please try again.");
+        setStep(1);
+        payload = { source: "file", path };
+      }
+      // The server cleans up the upload from here on.
+      path = null;
+      const t1 = setTimeout(() => setStep((s) => Math.max(s, 2)), 12000);
+      const t2 = setTimeout(() => setStep((s) => Math.max(s, 3)), 35000);
+      const response = await fetch("/api/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ ...payload, title: title.trim(), visibility }),
+      });
+      clearTimeout(t1);
+      clearTimeout(t2);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.id) throw new Error(data.error || "Something went wrong. Please try again.");
+      setStep(VIDEO_STEPS.length);
+      refreshQuota();
+      router.push(`/topics?s=${encodeURIComponent(data.id)}`);
+    } catch (e) {
+      if (path) await sb.storage.from("resources").remove([path]).catch(() => {});
+      setError(e.message || "Something went wrong. Please try again.");
+      setPhase("pick");
+    }
+  }
+
+  function chooseMedia(f) {
+    setError("");
+    if (!f) return;
+    if (!MEDIA[extOf(f.name)]) {
+      setError("Please choose an MP4, WebM, MOV, MP3, M4A or WAV file.");
+      return;
+    }
+    if (f.size > MAX_MEDIA_BYTES) {
+      setError(`That file is ${formatSize(f.size)}. Videos can be up to 50 MB — try a shorter clip or a YouTube link.`);
+      return;
+    }
+    setMedia(f);
+  }
+
+  // Shared bottom of the form: title, visibility, allowance, build button.
+  const canBuild = mode === "files" ? files.length > 0 : mode === "youtube" ? Boolean(ytCanonical) : Boolean(media);
+  const formFooter = canBuild && (
+    <>
+      <label className="field" style={{ marginTop: 22 }}>
+        <span>Course title <span className="muted">(optional)</span></span>
+        <input className="text-input" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Organic Chemistry midterm" />
+      </label>
+      <div className="visibility-choice" role="group" aria-label="Who can see this course?">
+        <button type="button" className="visibility-option" aria-pressed={visibility === "private"} onClick={() => setVisibility("private")}>
+          <Lock size={20} />
+          <span><strong>Just me</strong><span>Private to your account.</span></span>
+        </button>
+        <button type="button" className="visibility-option" aria-pressed={visibility === "public"} onClick={() => setVisibility("public")}>
+          <Globe size={20} />
+          <span><strong>Everyone</strong><span>Topics and lessons are shared on Explore. Your files and notes stay private.</span></span>
+        </button>
+      </div>
+      <div className="upload-actions" style={{ alignItems: "center", justifyContent: "space-between" }}>
+        <QuotaNote kind="upload" />
+        <button type="button" className="btn btn-primary btn-lg" onClick={mode === "files" ? build : buildVideo}>
+          Build my course <ArrowRight size={18} className="arrow" />
+        </button>
+      </div>
+    </>
+  );
+
   if (auth.status !== "ready") {
     return <div className="container app-main"><div className="loading"><span className="spinner" /> Loading…</div></div>;
   }
@@ -128,8 +230,8 @@ export default function ResourcesPage() {
         <span className="eyebrow">My resources</span>
         <h1 style={{ marginTop: 12 }}>Build a course from your own materials.</h1>
         <p>
-          Add your lecture slides, notes, handouts or book chapters. LUMa organises them into topics,
-          draws a mind map, and writes lessons, quizzes and notes from <em>your</em> material.
+          Add lecture slides, notes, handouts, book chapters, a YouTube lecture or your own recording.
+          LUMa organises it into topics, draws a mind map, and writes lessons, quizzes and notes from <em>your</em> material.
         </p>
       </div>
 
@@ -146,9 +248,9 @@ export default function ResourcesPage() {
       ) : phase === "working" ? (
         <div className="processing" role="status" aria-live="polite">
           <WritingDoodle className="processing-art" />
-          <h2>{step === 0 ? `Uploading ${uploaded} of ${files.length}…` : "Building your course…"}</h2>
+          <h2>{mode === "files" ? (step === 0 ? `Uploading ${uploaded} of ${files.length}…` : "Building your course…") : step === 0 ? "Uploading your video…" : "Watching the video…"}</h2>
           <ol className="processing-steps">
-            {STEPS.map((label, i) => (
+            {steps.map((label, i) => (
               <li key={label} className={i < step ? "done" : i === step ? "active" : ""}>
                 <span className="step-dot">{i < step && <Check size={13} strokeWidth={3} />}</span>
                 {label}
@@ -156,10 +258,84 @@ export default function ResourcesPage() {
             ))}
           </ol>
           {notice && <p className="alert alert-warn" style={{ marginTop: 18 }}>{notice}</p>}
-          <p className="muted" style={{ marginTop: 18, fontSize: "0.9rem" }}>This usually takes 20–60 seconds.</p>
+          <p className="muted" style={{ marginTop: 18, fontSize: "0.9rem" }}>
+            {mode === "files" ? "This usually takes 20–60 seconds." : "Videos usually take 1–3 minutes, depending on their length."}
+          </p>
         </div>
       ) : (
         <>
+          <div className="speed-group source-tabs" role="group" aria-label="What are you adding?">
+            {MODES.map(({ id, label, Icon }) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setMode(id); setError(""); }}>
+                <Icon size={16} /> {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === "youtube" && (
+            <div className="card youtube-box">
+              <label className="field">
+                <span>YouTube video link</span>
+                <input
+                  className="text-input"
+                  inputMode="url"
+                  placeholder="https://www.youtube.com/watch?v=…  or  https://youtu.be/…"
+                  value={ytUrl}
+                  onChange={(e) => setYtUrl(e.target.value)}
+                />
+              </label>
+              {ytUrl && !ytCanonical && <p className="alert alert-warn">That doesn&apos;t look like a YouTube video link.</p>}
+              {ytCanonical && (
+                <div className="yt-preview">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a small external thumbnail; no image optimisation needed */}
+                  <img src={`https://i.ytimg.com/vi/${youTubeId(ytCanonical)}/hqdefault.jpg`} alt="Video thumbnail" width={240} height={135} />
+                  <p className="muted">
+                    LUMa will watch this video and turn it into timestamped notes, topics, a mind map and
+                    lessons. The video must be public. Shorter videos (under ~30 minutes) work best on the free tier.
+                  </p>
+                </div>
+              )}
+              {formFooter}
+            </div>
+          )}
+
+          {mode === "video" && (
+            <>
+              <label
+                className={`dropzone ${dragging ? "dragging" : ""}`}
+                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => { e.preventDefault(); setDragging(false); chooseMedia(e.dataTransfer.files?.[0]); }}
+              >
+                <Film size={64} strokeWidth={1.4} className="pdf-icon" />
+                <h2>{dragging ? "Drop it here" : "Drag & drop a lecture video or recording"}</h2>
+                <p className="hint">or click to choose one file</p>
+                <span className="btn btn-sm" aria-hidden="true">Browse files</span>
+                <div className="dropzone-meta">
+                  <span>MP4 · WebM · MOV · MP3 · M4A · WAV</span>
+                  <span>Up to 50 MB</span>
+                  <span><Lock size={14} /> Deleted after processing</span>
+                </div>
+                <input type="file" accept="video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,.mp4,.webm,.mov,.mp3,.m4a,.wav" onChange={(e) => { chooseMedia(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {media && (
+                <div className="file-row">
+                  <span className="file-badge"><Film size={20} /></span>
+                  <div className="file-info">
+                    <div className="file-name">{media.name}</div>
+                    <div className="file-size">{formatSize(media.size)}</div>
+                  </div>
+                  <button type="button" className="icon-btn" aria-label="Remove video" onClick={() => setMedia(null)}><X size={18} /></button>
+                </div>
+              )}
+              {error && <p className="alert alert-error" role="alert">{error}</p>}
+              {formFooter}
+            </>
+          )}
+
+          {mode === "youtube" && error && <p className="alert alert-error" role="alert">{error}</p>}
+
+          {mode === "files" && (<>
           <label
             className={`dropzone ${dragging ? "dragging" : ""}`}
             onDragOver={(e) => {
@@ -240,6 +416,7 @@ export default function ResourcesPage() {
               </div>
             </>
           )}
+          </>)}
         </>
       )}
     </div>

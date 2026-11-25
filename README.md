@@ -60,8 +60,14 @@ voices already built into the student's browser, and accounts live in Supabase.
 - Lessons for these courses are written from the most relevant passages of **your** material; quizzes and notes follow.
 - Your files' text stays private to you, even if you share the course.
 
+**Video courses** (signed-in)
+- Paste a **YouTube link**, or upload a lecture **video/recording** (MP4, WebM, MOV, MP3, M4A, WAV; up to 50 MB).
+- Gemini watches it and writes **timestamped study notes**, then LUMa builds topics, a detailed mind map and lessons from them.
+- YouTube courses show the original video (privacy-enhanced player); uploaded files are deleted after processing.
+
 **Mind maps**
-- Every course has a whiteboard-style mind map that draws itself in, downloadable as a landscape PDF.
+- Detailed, interactive maps (up to 4 levels, an explanation on every idea, cross-links): expand/collapse, search, zoom and pan, and "Open lesson" from any topic.
+- Downloadable as a PDF: the full map plus a readable outline.
 
 **Accounts and sharing**
 - **Accounts.** Sign up / log in; courses, lessons and "continue from slide N" progress follow you across devices.
@@ -184,11 +190,14 @@ app/
   api/slides/route.js  Topic(s) → lessons (server)
   api/study/route.js   Lesson → quiz, flashcards, summary, notes (server)
   api/resources/route.js  Your files → course, topics, mind map (server)
+  api/video/route.js   YouTube link / video file → notes → course (server)
+  api/mindmap/route.js Detailed mind map for any course (server)
 components/            Whiteboard, SlidePlayer, study tools, header/footer, landing illustrations
 lib/
   gemini.js            The only code that talks to Gemini (server-only)
   validate.js          Schemas and validation for all AI output and input
   extract.js excerpt.js  Read PDF/Word/PowerPoint/text safely; pick relevant passages (server)
+  coursePlanner.js youtube.js  Shared course planning; YouTube link validation
   rateLimit.js quota.js requestGuard.js   Abuse protection (server-only)
   supabase.js auth.js library.js history.js   Accounts and data (browser)
 supabase/              SQL: schema, security policies, allowance, hardening
@@ -210,8 +219,8 @@ low cost per lesson.
 - [x] PDF export: A4 cheat sheet, open-note exam notes, short notes, summaries and full lessons
 - [x] **My resources:** build a course from your own PDFs, Word, PowerPoint and text files, with lessons written from your material
 - [x] Mind maps for every course (AI-drawn for resource courses), downloadable as PDF
-- [ ] Lessons and study tools from a **YouTube link**
-- [ ] Lessons from your own **video files**
+- [x] Lessons and study tools from a **YouTube link**
+- [x] Lessons from your own **video or audio files**
 - [ ] Scanned-PDF support (OCR)
 - [ ] Course-level progress tracking and study streaks
 

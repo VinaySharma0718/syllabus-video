@@ -15,6 +15,7 @@ import {
   authHeaders,
   canEditCourse,
   findReusableLesson,
+  hasOwnMaterial,
   refreshQuota,
   saveLesson,
   saveProgress,
@@ -111,7 +112,7 @@ function TopicView({ courseId, topicIndex }) {
 
         // 1) Free: reuse an existing lesson on the same topic (unless you asked for a new version).
         // (Not for courses built from your own files: those lessons should come from YOUR notes.)
-        if (regenerate === 0 && c.kind !== "resources") {
+        if (regenerate === 0 && !hasOwnMaterial(c)) {
           const reused = await findReusableLesson(topicTitle, c.id);
           if (controller.signal.aborted) return;
           if (reused) {
@@ -133,7 +134,7 @@ function TopicView({ courseId, topicIndex }) {
         const response = await fetch("/api/slides", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-          body: JSON.stringify({ topics, course: courseName, courseId: c.kind === "resources" ? c.id : undefined }),
+          body: JSON.stringify({ topics, course: courseName, courseId: hasOwnMaterial(c) ? c.id : undefined }),
           signal: controller.signal,
         });
         const data = await response.json().catch(() => ({}));

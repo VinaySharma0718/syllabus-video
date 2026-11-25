@@ -9,7 +9,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, CircleCheck, Download, FileText, Globe, LayoutGrid, Lock, Network, Play, Sparkles, User } from "lucide-react";
 import { isAdmin, useAuth } from "@/lib/auth";
-import { authHeaders, refreshQuota, saveMindmap, setVisibility, useCourse } from "@/lib/library";
+import { authHeaders, hasOwnMaterial, refreshQuota, saveMindmap, setVisibility, useCourse } from "@/lib/library";
+import { youTubeId } from "@/lib/youtube";
 import QuotaNote from "@/components/QuotaNote";
 
 // useSearchParams() reads the "?s=..." part of the URL. Next.js requires components that use
@@ -86,7 +87,7 @@ function Topics() {
         body: JSON.stringify({
           course: course.course,
           topics: course.topics,
-          courseId: course.kind === "resources" ? course.id : undefined,
+          courseId: hasOwnMaterial(course) ? course.id : undefined,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -166,11 +167,30 @@ function Topics() {
         {visError && <p className="alert alert-error" role="alert">{visError}</p>}
 
         <p>
-          {course.kind === "resources"
-            ? "Built from your own materials. Pick a topic for a narrated whiteboard lesson written from your notes."
-            : "Pick a topic and LUMa will create a narrated whiteboard lesson for it."}
+          {course.kind === "video"
+            ? "Built from a video. Pick a topic for a narrated whiteboard lesson written from what the video teaches."
+            : course.kind === "resources"
+              ? "Built from your own materials. Pick a topic for a narrated whiteboard lesson written from your notes."
+              : "Pick a topic and LUMa will create a narrated whiteboard lesson for it."}
         </p>
       </div>
+
+      {youTubeId(course.sourceUrl) && (
+        <details className="source-video">
+          <summary>Watch the original video</summary>
+          {/* youtube-nocookie: YouTube's privacy-enhanced player (no tracking cookies until play). */}
+          <div className="video-frame">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${youTubeId(course.sourceUrl)}`}
+              title="Original video"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        </details>
+      )}
 
       <div className="view-toggle">
         <div className="speed-group" role="group" aria-label="View">
