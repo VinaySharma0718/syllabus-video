@@ -79,7 +79,9 @@ export default function UploadPage() {
       setError(`That file is ${formatSize(chosen.size)}. The limit is 4 MB — try a smaller PDF.`);
       return;
     }
-    setFile(chosen);
+    // Some computers don't know the PDF type and report it as "" (empty). Label it as a PDF so
+    // the server accepts it; the server still checks the real bytes ("%PDF") itself.
+    setFile(chosen.type === "application/pdf" ? chosen : new File([chosen], chosen.name, { type: "application/pdf" }));
   }
 
   async function start() {

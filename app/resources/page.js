@@ -392,28 +392,7 @@ export default function ResourcesPage() {
                 })}
               </ul>
 
-              <label className="field" style={{ marginTop: 22 }}>
-                <span>Course title <span className="muted">(optional)</span></span>
-                <input className="text-input" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Organic Chemistry midterm" />
-              </label>
-
-              <div className="visibility-choice" role="group" aria-label="Who can see this course?">
-                <button type="button" className="visibility-option" aria-pressed={visibility === "private"} onClick={() => setVisibility("private")}>
-                  <Lock size={20} />
-                  <span><strong>Just me</strong><span>Private to your account.</span></span>
-                </button>
-                <button type="button" className="visibility-option" aria-pressed={visibility === "public"} onClick={() => setVisibility("public")}>
-                  <Globe size={20} />
-                  <span><strong>Everyone</strong><span>Topics and lessons are shared on Explore. Your files and notes stay private.</span></span>
-                </button>
-              </div>
-
-              <div className="upload-actions" style={{ alignItems: "center", justifyContent: "space-between" }}>
-                <QuotaNote kind="upload" />
-                <button type="button" className="btn btn-primary btn-lg" onClick={build}>
-                  Build my course <ArrowRight size={18} className="arrow" />
-                </button>
-              </div>
+              {formFooter}
             </>
           )}
           </>)}

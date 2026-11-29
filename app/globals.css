@@ -36,8 +36,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: 88px; }
 /* Smooth scrolling only on the landing page (for its "How it works" / "Features" links).
-   App pages scroll normally: smooth scrolling confuses scrolling-screenshot tools, which then
-   capture the same part of the page several times. */
+   App pages scroll normally, so jumping around a long lesson page feels instant. */
 html:has(.hero) { scroll-behavior: smooth; }
 html, body { margin: 0; padding: 0; }
 body {

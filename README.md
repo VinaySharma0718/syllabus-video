@@ -154,6 +154,14 @@ npm run build     # production build
 npm start         # serve the production build
 ```
 
+### 5. Test
+```bash
+npm test                    # 25 unit tests: validators, file reading, guards (no AI, no server)
+node tests/live/api.mjs     # 46 API and security checks (app running; no AI quota used)
+node tests/live/e2e.mjs     # 34 browser checks in headless Chrome (app running; ~4 AI requests)
+```
+See [docs/LEARNING-NOTES.md](docs/LEARNING-NOTES.md#6-testing) for what each test covers.
+
 ## Deployment
 
 1. Push the repository to GitHub and import it in [Vercel](https://vercel.com/new).
@@ -201,8 +209,9 @@ lib/
   rateLimit.js quota.js requestGuard.js   Abuse protection (server-only)
   supabase.js auth.js library.js history.js   Accounts and data (browser)
 supabase/              SQL: schema, security policies, allowance, hardening
-docs/                  Logo and screenshots
-GUIDE.md               A file-by-file walkthrough written for beginners
+tests/                 Unit tests (npm test) and live API/browser tests (tests/live/)
+docs/                  Logo, screenshots, and LEARNING-NOTES.md (every file and decision explained)
+GUIDE.md               A stage-by-stage build walkthrough written for beginners
 ```
 
 ## Usage limits

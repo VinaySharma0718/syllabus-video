@@ -302,11 +302,13 @@ export default function MindMap({ map, topics = [], onOpenTopic, staticMode = fa
 
 /** The map as an indented outline (readable in PDFs, however big the map is). */
 export function MindMapOutline({ map }) {
-  const render = (node, depth) => (
-    <li key={`${depth}-${node.label}`} className={`mmo-d${depth}`}>
+  // Keyed by position ("0.2.1"), not by label: two sibling ideas can share a name, and
+  // duplicate keys make React duplicate or drop elements.
+  const render = (node, depth, path) => (
+    <li key={path} className={`mmo-d${depth}`}>
       <strong>{node.label}</strong>
       {node.note && <span> — {node.note}</span>}
-      {node.children?.length > 0 && <ul>{node.children.map((c) => render(c, depth + 1))}</ul>}
+      {node.children?.length > 0 && <ul>{node.children.map((c, i) => render(c, depth + 1, `${path}.${i}`))}</ul>}
     </li>
   );
   return (
@@ -315,7 +317,7 @@ export function MindMapOutline({ map }) {
         <span className="sheet-kind">Mind map outline</span>
         <h2 className="sheet-title">{map.label}</h2>
       </header>
-      <ul>{(map.children || []).map((c) => render(c, 1))}</ul>
+      <ul>{(map.children || []).map((c, i) => render(c, 1, String(i)))}</ul>
       {map.links?.length > 0 && (
         <section className="sheet-section">
           <h3>Connections</h3>

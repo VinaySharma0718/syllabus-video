@@ -290,7 +290,7 @@ function Caption({ text, state, onDone }) {
       className={`wb-caption ${state === "active" ? "wb-pop" : ""}`}
       style={{ visibility: state === "hidden" ? "hidden" : "visible" }}
     >
-      {/* Like explainer videos: the last word stands out in green. */}
+      {/* Like explainer videos: the last word stands out with a blue marker underline. */}
       {words.length > 0 && <span>{words.join(" ")} </span>}
       <span className="wb-caption-accent">{last}</span>
     </p>

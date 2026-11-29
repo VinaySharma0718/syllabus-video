@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Shield } from "lucide-react";
 import { isAdmin, signOut, updateDisplayName, useAuth } from "@/lib/auth";
+import { clearCloudCache } from "@/lib/library";
 
 export default function AccountPage() {
   const auth = useAuth();
@@ -81,6 +82,7 @@ export default function AccountPage() {
         style={{ marginTop: 24 }}
         onClick={async () => {
           await signOut();
+          clearCloudCache(); // forget this account's courses held in memory (shared computers)
           router.push("/");
         }}
       >

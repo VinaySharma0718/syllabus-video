@@ -50,17 +50,23 @@ export default function Flashcards({ cards, progress, onProgress, signedIn }) {
   }
 
   // Keyboard: Space flips, 1 = again, 2 = got it.
+  // The lesson player above also uses Space (play/pause). We listen in the "capture" phase,
+  // which runs before the player's listener, and stop the key there, so while the flashcards
+  // are open Space flips the card instead of also starting the narration.
   useEffect(() => {
     function onKey(e) {
       if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target?.tagName)) return;
       if (e.key === " ") {
         e.preventDefault();
+        e.stopPropagation();
         setFlipped((f) => !f);
-      } else if (flipped && e.key === "1") answer(false);
-      else if (flipped && e.key === "2") answer(true);
+      } else if (flipped && (e.key === "1" || e.key === "2")) {
+        e.stopPropagation();
+        answer(e.key === "2");
+      }
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   });
 
   return (

@@ -170,7 +170,10 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
     for (const v of voices) if (!best || voiceScore(v) > voiceScore(best)) best = v;
     return best;
   }, [voices]);
-  const activeVoiceURI = voiceURI || bestVoice?.voiceURI || "";
+  // A saved voice may not exist on THIS device (settings are per browser, voices per device):
+  // then fall back to the best one instead of the browser's plain default.
+  const savedVoiceExists = voices.some((v) => v.voiceURI === voiceURI);
+  const activeVoiceURI = (savedVoiceExists && voiceURI) || bestVoice?.voiceURI || "";
 
   // Keep the refs in step with the latest state (read by the speech callbacks).
   useEffect(() => {
@@ -369,7 +372,7 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   useEffect(() => {
     function onKey(event) {
       const tag = event.target?.tagName;
-      if (tag === "SELECT" || tag === "INPUT" || tag === "BUTTON" || tag === "A") return; // don't hijack controls
+      if (["SELECT", "INPUT", "TEXTAREA", "BUTTON", "A"].includes(tag)) return; // don't hijack controls
       if (event.key === "ArrowRight") goTo(index + 1);
       else if (event.key === "ArrowLeft") goTo(index - 1);
       else if (event.key === " " && supported) {

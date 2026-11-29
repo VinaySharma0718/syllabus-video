@@ -96,13 +96,16 @@ ${strip(lessonText)}
     }
     // Shuffle each question's options so the right answer isn't always in the same place
     // (AIs tend to favour one position), keeping track of where the correct one lands.
+    // We shuffle the option POSITIONS, not their texts, so two options with identical
+    // wording can never confuse which one is correct.
     for (const q of study.quiz) {
-      const correct = q.options[q.answer];
-      for (let i = q.options.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [q.options[i], q.options[j]] = [q.options[j], q.options[i]];
+      const order = q.options.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1)); // Fisher–Yates shuffle
+        [order[i], order[j]] = [order[j], order[i]];
       }
-      q.answer = q.options.indexOf(correct);
+      q.answer = order.indexOf(q.answer);
+      q.options = order.map((i) => q.options[i]);
     }
 
     await quota.commit();

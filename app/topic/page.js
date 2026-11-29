@@ -236,17 +236,23 @@ function TopicView({ courseId, topicIndex }) {
       {showPlayer && status !== "loading" && (
         <SlidePlayer
           // A new key = a brand-new player (back to the start) for each topic or new version.
-          key={`${course.id}:${topicIndex}:${lesson.savedAt}`}
+          // Keys must be UNIQUE among siblings: the player and the study tools below once shared
+          // the same key, which made React duplicate the player ("the video shows 2–3 times").
+          key={`player:${course.id}:${topicIndex}:${lesson.savedAt}`}
           slides={lesson.slides}
           initialIndex={lesson.lastSlide}
+          // Uses THIS render's course and login directly. (It used to read latest.current, which
+          // is filled in by an effect of this page — but React runs the player's effects BEFORE
+          // this page's effects, so on a direct page load the course was still undefined there,
+          // the call crashed, and the Play button stopped working.)
           onSlideChange={(i) => {
-            if (!unsavedLesson) saveProgress(latest.current.course, topic.title, i, latest.current.auth);
+            if (!unsavedLesson) saveProgress(course, topic.title, i, auth);
           }}
         />
       )}
 
       {showPlayer && status !== "loading" && (
-        <StudyTools key={`${course.id}:${topicIndex}:${lesson.savedAt}`} course={course} topicTitle={topic.title} lesson={lesson} />
+        <StudyTools key={`study:${course.id}:${topicIndex}:${lesson.savedAt}`} course={course} topicTitle={topic.title} lesson={lesson} />
       )}
 
       <nav className="topic-nav" aria-label="Topics">
