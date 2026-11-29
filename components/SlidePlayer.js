@@ -9,9 +9,11 @@
 //  • We move to the next slide only when BOTH the narration and the drawing have finished.
 //  • Changing speed or voice does NOT restart anything: it applies from the next sentence.
 //  • Pause then Play continues from the sentence you paused on (not the start of the slide).
+//  • The timeline under the board seeks to any sentence of any slide (click, drag, or keys:
+//    J / L or Shift+← / Shift+→ = one sentence back / forward, Home = start again).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Settings2, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FastForward, Pause, Play, Rewind, RotateCcw, Settings2, Volume2 } from "lucide-react";
 import WhiteboardSlide, { buildSteps } from "./Whiteboard";
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -74,6 +76,19 @@ function voiceLabel(voice) {
     .trim();
   if (!name) name = voice.name;
   return natural ? `${name} (Natural)` : name;
+}
+
+// "en-GB" → "United Kingdom", "hi-IN" → "Hindi (India)": a friendlier label than the code.
+function accentName(lang) {
+  const [l, region] = String(lang).replace("_", "-").split("-");
+  try {
+    const regionName = region ? new Intl.DisplayNames(["en"], { type: "region" }).of(region.toUpperCase()) : "";
+    if (l.toLowerCase() === "en") return regionName || "English";
+    const languageName = new Intl.DisplayNames(["en"], { type: "language" }).of(l) || l;
+    return regionName ? `${languageName} (${regionName})` : languageName;
+  } catch {
+    return lang;
+  }
 }
 
 // Groups voices for the picker: the most natural ones first, then English by accent
@@ -146,6 +161,15 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
   const [speechError, setSpeechError] = useState("");
   // Which sentence of which slide is being spoken: drives how much of the board is drawn.
   const [spoken, setSpoken] = useState(null); // { slide, sentence, total }
+  // Where the narrator is (or will start): drives the timeline. sentence === count = slide finished.
+  const [pos, setPos] = useState(() => ({ slide: Math.max(0, Math.min(slides.length - 1, initialIndex)), sentence: 0 }));
+  const [seekGen, setSeekGen] = useState(0); // bumped by every seek: restarts the narrator and the board
+  const [boardStart, setBoardStart] = useState(0); // drawing steps already on the board after a seek
+  const [hasStarted, setHasStarted] = useState(false); // pressed Play at least once
+  const [hover, setHover] = useState(null); // timeline preview: { g } (a sentence number)
+  const [allLanguages, setAllLanguages] = useState(false); // show non-English voices too
+  const trackRef = useRef(null);
+  const draggingRef = useRef(false);
 
   // "Refs" hold values that survive redraws WITHOUT causing one, and that callbacks can read
   // at any moment. They are the key to not restarting the narration when settings change.
@@ -163,6 +187,17 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
 
   const slide = slides[index];
   const isLast = index === slides.length - 1;
+
+  // Every slide's sentences, and where each slide starts in the whole lesson ("offsets").
+  // The timeline treats the lesson as one long list of sentences: sentence g of the lesson is
+  // sentence (g - offsets[s]) of slide s.
+  const allSentences = useMemo(() => slides.map((s) => splitIntoSentences(s.narration)), [slides]);
+  const offsets = useMemo(() => {
+    const o = [0];
+    for (const list of allSentences) o.push(o[o.length - 1] + list.length);
+    return o;
+  }, [allSentences]);
+  const totalSentences = offsets[offsets.length - 1];
 
   // The best-sounding voice this browser has. Used when the user picks "Auto".
   const bestVoice = useMemo(() => {
@@ -234,6 +269,8 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         } else {
           sentenceRef.current = { slide: slideIdx + 1, sentence: 0 };
           setSpoken(null);
+          setBoardStart(0);
+          setPos({ slide: slideIdx + 1, sentence: 0 });
           setIndex(slideIdx + 1);
         }
       };
@@ -273,12 +310,14 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         // Narration done: reveal everything that's left, then advance when drawing finishes.
         setSpoken({ slide: index, sentence: total - 1, total });
         sentenceRef.current = { slide: index, sentence: total }; // a pause now won't repeat anything
+        setPos({ slide: index, sentence: total });
         narrationDoneRef.current = index;
         tryAdvance(index);
         return;
       }
       const sentence = next++;
       sentenceRef.current = { slide: index, sentence }; // a pause will resume from here
+      setPos({ slide: index, sentence });
       const utterance = new SpeechSynthesisUtterance(sentences[sentence]);
       // Read the CURRENT voice and speed from refs, so changes apply from this sentence on.
       const voice = voiceRef.current;
@@ -327,7 +366,8 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
       clearTimeout(advanceTimerRef.current);
       synth.cancel();
     };
-  }, [playing, supported, index, slide, tryAdvance]);
+    // seekGen is listed so a seek restarts the narration even on the same slide.
+  }, [playing, supported, index, slide, tryAdvance, seekGen]);
 
   // 3) Stop talking if the tab is closed or reloaded.
   useEffect(() => {
@@ -346,10 +386,55 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
       narrationDoneRef.current = -1;
       boardDoneRef.current = -1;
       setSpoken(null);
+      setBoardStart(0);
+      setPos({ slide: target, sentence: 0 });
       setIndex(target);
       setFinished(false);
     },
     [slides.length]
+  );
+
+  // Jump to any sentence of any slide (the timeline and the ⏪ ⏩ buttons). The board shows
+  // what the narration had already covered before that sentence, and playback (if on)
+  // continues from there.
+  const seek = useCallback(
+    (slideIdx, sentenceIdx) => {
+      const target = Math.max(0, Math.min(slides.length - 1, slideIdx));
+      const count = allSentences[target].length;
+      const k = Math.max(0, Math.min(count - 1, sentenceIdx));
+      const steps = buildSteps(slides[target]).length;
+      sentenceRef.current = { slide: target, sentence: k };
+      narrationDoneRef.current = -1;
+      boardDoneRef.current = -1;
+      clearTimeout(advanceTimerRef.current);
+      setBoardStart(k > 0 ? Math.min(steps, Math.ceil((k / count) * steps)) : 0);
+      setSpoken(k > 0 ? { slide: target, sentence: k - 1, total: count } : null);
+      setPos({ slide: target, sentence: k });
+      setIndex(target);
+      setFinished(false);
+      setHasStarted(true);
+      setSeekGen((g) => g + 1);
+    },
+    [slides, allSentences]
+  );
+
+  // The narrator's place as one number across the whole lesson (0 … totalSentences - 1).
+  const globalPos = Math.min(totalSentences - 1, offsets[pos.slide] + pos.sentence);
+  const slideOfSentence = useCallback(
+    (g) => {
+      let s = 0;
+      while (s < slides.length - 1 && offsets[s + 1] <= g) s++;
+      return s;
+    },
+    [offsets, slides.length]
+  );
+  const seekGlobal = useCallback(
+    (g) => {
+      const clamped = Math.max(0, Math.min(totalSentences - 1, g));
+      const s = slideOfSentence(clamped);
+      seek(s, clamped - offsets[s]);
+    },
+    [totalSentences, slideOfSentence, seek, offsets]
   );
 
   const togglePlay = useCallback(() => {
@@ -360,29 +445,39 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
       narrationDoneRef.current = -1;
       boardDoneRef.current = -1;
       setSpoken(null);
+      setBoardStart(0);
+      setPos({ slide: 0, sentence: 0 });
       setIndex(0);
+      setSeekGen((g) => g + 1);
       setFinished(false);
       setPlaying(true);
       return;
     }
+    setHasStarted(true);
     setPlaying((p) => !p);
   }, [finished]);
 
-  // 4) Keyboard shortcuts: ← → to move, Space to play/pause.
+  // 4) Keyboard shortcuts: ← → slides, J / L (or Shift+← / Shift+→) one sentence back /
+  //    forward, Home = from the start, Space = play/pause.
   useEffect(() => {
     function onKey(event) {
       const tag = event.target?.tagName;
       if (["SELECT", "INPUT", "TEXTAREA", "BUTTON", "A"].includes(tag)) return; // don't hijack controls
-      if (event.key === "ArrowRight") goTo(index + 1);
-      else if (event.key === "ArrowLeft") goTo(index - 1);
-      else if (event.key === " " && supported) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return; // leave browser shortcuts alone
+      const key = event.key;
+      if ((key === "ArrowLeft" && event.shiftKey) || key === "j" || key === "J") seekGlobal(globalPos - 1);
+      else if ((key === "ArrowRight" && event.shiftKey) || key === "l" || key === "L") seekGlobal(globalPos + 1);
+      else if (key === "Home") seek(0, 0);
+      else if (key === "ArrowRight") goTo(index + 1);
+      else if (key === "ArrowLeft") goTo(index - 1);
+      else if (key === " " && supported) {
         event.preventDefault(); // stop Space from scrolling the page
         togglePlay();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, goTo, togglePlay, supported]);
+  }, [index, goTo, togglePlay, supported, seek, seekGlobal, globalPos]);
 
   // How many drawing steps the narration has reached on this slide.
   // Sentence 1 of 4 → first quarter of the steps, and so on (always at least the title).
@@ -391,10 +486,30 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
     spoken && spoken.slide === index
       ? Math.max(1, Math.ceil(((spoken.sentence + 1) / spoken.total) * stepCount))
       : 0;
-  // Show the finished board without animation when not playing (paused, no speech, or the
-  // user asked their device for less motion).
+  // No animation when not playing (paused, no speech) or when the device asks for less motion.
   const instant = !playing || !supported || reducedMotion;
+  // What a still board shows: if the narration had got part-way into THIS slide (paused, or
+  // sought), freeze the board right there instead of jumping to the finished slide.
+  // Otherwise (browsing slides while stopped) show the whole slide, which is handy for reading.
+  const reached = spoken && spoken.slide === index ? revealTarget : boardStart;
+  const midSlide = supported && hasStarted && (spoken?.slide === index || boardStart > 0);
+  const stillShown = instant && midSlide ? Math.max(1, reached) : undefined;
+
+  // Voices: English accents by default. Voices for other languages read English lessons with
+  // the wrong pronunciation, so they only appear if you ask (or one is already chosen).
   const voiceGroups = useMemo(() => groupVoices(voices), [voices]);
+  const chosenIsOtherLanguage = Boolean(voiceURI) && voices.some((v) => v.voiceURI === voiceURI && !v.lang.toLowerCase().startsWith("en"));
+  const shownGroups = allLanguages || chosenIsOtherLanguage ? voiceGroups : voiceGroups.filter((g) => !g.label.startsWith("Other"));
+
+  // Timeline helpers: positions as a percentage of the whole lesson, and pointer → sentence.
+  const pct = (n) => `${(n / totalSentences) * 100}%`;
+  const sentenceAt = (clientX) => {
+    const r = trackRef.current.getBoundingClientRect();
+    const f = Math.min(0.9999, Math.max(0, (clientX - r.left) / r.width));
+    return Math.floor(f * totalSentences);
+  };
+  const thumbAt = offsets[pos.slide] + Math.min(pos.sentence, allSentences[pos.slide].length);
+  const hoverSlide = hover ? slideOfSentence(hover.g) : 0;
 
   // "Test voice": say one sample sentence with the chosen voice, speed and pitch.
   function previewVoice() {
@@ -428,29 +543,20 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
         </p>
       )}
 
-      {/* Slide progress: one segment per slide; click a segment to jump to that slide. */}
-      <div className="player-progress" role="group" aria-label="Slides">
-        {slides.map((s, i) => (
-          <button
-            key={i}
-            type="button"
-            className={i === index ? "current" : i < index ? "done" : ""}
-            aria-label={`Slide ${i + 1}: ${s.title}`}
-            aria-current={i === index ? "step" : undefined}
-            onClick={() => goTo(i)}
-          />
-        ))}
-      </div>
+      {speechError && <p className="alert alert-error" role="alert">{speechError}</p>}
 
       {/* aria-live tells screen readers to announce the new slide when it changes.
           All AI text is rendered as plain React text, so it can never run as code. */}
       <section className="player-board" aria-live="polite" aria-label={slide.title}>
-        {/* key = slide number: a new slide gets a fresh board. Pausing does NOT reset it. */}
+        {/* key = slide number (+ seek count): a new slide or a seek gets a fresh board.
+            Pausing does NOT reset it. */}
         <WhiteboardSlide
-          key={index}
+          key={`${index}:${seekGen}`}
           slide={slide}
           slideIndex={index}
           revealTarget={revealTarget}
+          initialDone={boardStart}
+          shown={stillShown}
           instant={instant}
           speed={rate}
           onAllDone={handleBoardDone}
@@ -470,16 +576,77 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
           "Narration isn't available in this browser. Open the transcript below to read along."
         ) : playing ? (
           "…"
+        ) : hasStarted ? (
+          "Paused. Press play to continue, or click the timeline to jump anywhere."
         ) : (
           "Press play to start the narrated lesson."
         )}
       </div>
 
+      {/* Timeline: the whole lesson as one bar, one segment per slide (sized by how much is said
+          on it). Click or drag to jump to any sentence; hover to see which slide is there.
+          The hidden range input underneath gives keyboard and screen-reader users the same control. */}
+      <div className="timeline">
+        <div
+          ref={trackRef}
+          className="timeline-track"
+          onPointerDown={(e) => {
+            draggingRef.current = true;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            setHover({ g: sentenceAt(e.clientX) });
+          }}
+          onPointerMove={(e) => setHover({ g: sentenceAt(e.clientX) })}
+          onPointerUp={(e) => {
+            if (!draggingRef.current) return;
+            draggingRef.current = false;
+            seekGlobal(sentenceAt(e.clientX));
+          }}
+          onPointerCancel={() => {
+            draggingRef.current = false;
+            setHover(null);
+          }}
+          onPointerLeave={() => !draggingRef.current && setHover(null)}
+        >
+          {allSentences.map((list, si) => (
+            <span
+              key={si}
+              className={`timeline-seg ${si === pos.slide ? "current" : ""}`}
+              style={{ left: pct(offsets[si]), width: pct(list.length) }}
+            >
+              <span
+                className="timeline-fill"
+                style={{ width: si < pos.slide ? "100%" : si > pos.slide ? "0%" : `${(Math.min(pos.sentence, list.length) / list.length) * 100}%` }}
+              />
+            </span>
+          ))}
+          <span className="timeline-thumb" style={{ left: pct(thumbAt) }} />
+          {hover && (
+            <span className="timeline-tip" style={{ left: pct(hover.g + 0.5) }}>
+              Slide {hoverSlide + 1}: {slides[hoverSlide].title}
+            </span>
+          )}
+        </div>
+        <input
+          type="range"
+          className="timeline-input"
+          min={0}
+          max={Math.max(0, totalSentences - 1)}
+          step={1}
+          value={globalPos}
+          onChange={(e) => seekGlobal(Number(e.target.value))}
+          aria-label="Lesson position"
+          aria-valuetext={`Slide ${pos.slide + 1} of ${slides.length}, sentence ${Math.min(pos.sentence + 1, allSentences[pos.slide].length)} of ${allSentences[pos.slide].length}`}
+        />
+      </div>
+
       {/* Controls: one rounded bar, whiteboard stays the star. */}
       <div className="controls">
         <div className="controls-group main">
-          <button type="button" className="icon-btn" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Previous slide">
+          <button type="button" className="icon-btn" onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="Previous slide" title="Previous slide (←)">
             <ChevronLeft size={22} />
+          </button>
+          <button type="button" className="icon-btn" onClick={() => seekGlobal(globalPos - 1)} disabled={globalPos === 0} aria-label="Back one sentence" title="Back one sentence (J)">
+            <Rewind size={19} />
           </button>
           {supported && (
             <button
@@ -491,7 +658,10 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
               {playing ? <Pause size={24} fill="currentColor" /> : finished ? <RotateCcw size={24} /> : <Play size={24} fill="currentColor" style={{ marginLeft: 3 }} />}
             </button>
           )}
-          <button type="button" className="icon-btn" onClick={() => goTo(index + 1)} disabled={isLast} aria-label="Next slide">
+          <button type="button" className="icon-btn" onClick={() => seekGlobal(globalPos + 1)} disabled={globalPos >= totalSentences - 1} aria-label="Forward one sentence" title="Forward one sentence (L)">
+            <FastForward size={19} />
+          </button>
+          <button type="button" className="icon-btn" onClick={() => goTo(index + 1)} disabled={isLast} aria-label="Next slide" title="Next slide (→)">
             <ChevronRight size={22} />
           </button>
           <span className="slide-counter" aria-live="polite">
@@ -525,24 +695,32 @@ export default function SlidePlayer({ slides, initialIndex = 0, onSlideChange })
                 <label htmlFor="voice-select">Narrator voice</label>
                 <select
                   id="voice-select"
-                  value={voiceURI}
+                  value={savedVoiceExists ? voiceURI : ""}
                   onChange={(e) => {
                     setVoiceURI(e.target.value);
                     saveSetting("voiceURI", e.target.value);
                   }}
                 >
                   <option value="">Auto (best available{bestVoice ? `: ${voiceLabel(bestVoice)}` : ""})</option>
-                  {voiceGroups.map((group) => (
+                  {shownGroups.map((group) => (
                     <optgroup key={group.label} label={group.label}>
                       {group.voices.map((v) => (
                         <option key={v.voiceURI} value={v.voiceURI}>
-                          {voiceLabel(v)} · {v.lang}
+                          {voiceLabel(v)} · {accentName(v.lang)}
                         </option>
                       ))}
                     </optgroup>
                   ))}
                 </select>
-                <span className="tip">{voices.length} voices available on this device.</span>
+                <label className="voice-toggle">
+                  <input type="checkbox" checked={allLanguages || chosenIsOtherLanguage} onChange={(e) => setAllLanguages(e.target.checked)} />
+                  Show voices for other languages
+                </label>
+                <span className="tip">
+                  {chosenIsOtherLanguage
+                    ? "This voice is for another language, so it may pronounce English oddly."
+                    : "Lessons are in English: pick any accent you like."}
+                </span>
 
                 <span className="panel-label">Pitch</span>
                 <div className="speed-group" role="group" aria-label="Voice pitch">

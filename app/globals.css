@@ -431,14 +431,31 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
 
 .player { display: grid; gap: 16px; }
 .player-board { position: relative; }
-.player-progress { display: flex; gap: 6px; }
-.player-progress button {
-  flex: 1; height: 6px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
-  background: var(--border); transition: background 0.2s, transform 0.2s;
+/* Timeline (seek bar): one segment per slide, a thumb at the narrator's position. The tall,
+   transparent track makes it easy to hit with a finger; the visible bar is 6px. */
+.timeline { position: relative; }
+.timeline-track { position: relative; height: 22px; cursor: pointer; touch-action: none; }
+.timeline-seg {
+  position: absolute; top: 8px; height: 6px; border-radius: 999px; overflow: hidden;
+  background: var(--border); box-shadow: inset -3px 0 0 var(--white); /* a small gap between slides */
+  transition: height 0.15s, top 0.15s;
 }
-.player-progress button:hover { transform: scaleY(1.6); }
-.player-progress button.done { background: var(--blue); }
-.player-progress button.current { background: var(--ink); }
+.timeline-track:hover .timeline-seg { top: 7px; height: 8px; }
+.timeline-fill { display: block; height: 100%; background: var(--blue-ink); border-radius: 999px; transition: width 0.25s var(--ease); }
+.timeline-thumb {
+  position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+  background: var(--ink); border: 2px solid var(--white); box-shadow: 0 1px 4px rgba(17, 17, 17, 0.3);
+  transition: left 0.25s var(--ease); pointer-events: none;
+}
+.timeline-tip {
+  position: absolute; bottom: 26px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  max-width: min(320px, 80vw); overflow: hidden; text-overflow: ellipsis;
+  background: var(--ink); color: var(--white); font-size: 0.82rem; padding: 5px 10px; border-radius: 8px;
+}
+/* The real (keyboard) control is a range input, visually hidden but focusable. */
+.timeline-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; margin: 0; }
+.timeline:focus-within .timeline-track { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+.voice-panel .voice-toggle { font-weight: 400; display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin-top: 10px; cursor: pointer; }
 
 .caption-bar {
   min-height: 64px; display: flex; align-items: center; justify-content: center; text-align: center;
@@ -489,6 +506,10 @@ li.done .step-dot { background: var(--blue); border-color: var(--ink); }
 @media (max-width: 640px) {
   .controls { border-radius: var(--radius-lg); justify-content: center; }
   .controls-group.main { order: -1; width: 100%; justify-content: center; }
+  /* All six speeds on one row on phones (they used to wrap, leaving "2×" alone). */
+  .controls .controls-group:not(.main) { width: 100%; justify-content: center; flex-wrap: nowrap; }
+  .controls .speed-group { flex-wrap: nowrap; }
+  .controls .speed-group button { padding: 6px 7px; font-size: 0.8rem; }
 }
 
 .transcript { border-top: 1px solid var(--border); padding-top: 14px; color: var(--muted); }

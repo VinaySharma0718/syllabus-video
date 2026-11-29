@@ -159,7 +159,7 @@ await t("first lesson is generated (real AI) and plays", async () => {
   const started = Date.now();
   ok(await b.waitFor(`!!document.querySelector(".player .wb-board") || !!document.querySelector(".alert-error")`, 120000), "timeout");
   ok(!(await b.ev(`!!document.querySelector(".alert-error")`)), await b.ev(`(document.querySelector(".alert-error")||{}).textContent`));
-  const slides = await b.ev(`document.querySelectorAll(".player-progress button").length`);
+  const slides = await b.ev(`document.querySelectorAll(".timeline-seg").length`);
   const note = await b.ev(`(document.querySelector(".banner")||{}).textContent || ""`);
   return `${((Date.now() - started) / 1000).toFixed(1)}s · ${slides} slides${note ? ` · "${note.slice(0, 70)}"` : ""}`;
 });

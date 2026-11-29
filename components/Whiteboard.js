@@ -32,11 +32,14 @@ export function buildSteps(slide) {
  * props.slideIndex    this slide's number (passed back in onAllDone)
  * props.onAllDone     called when everything on the slide is visible
  * props.speed         narration speed (0.75–1.5): drawing speeds up/slows down to match
+ * props.shown         when instant: how many steps to show (default: all). The player uses it to
+ *                     freeze the board where the narration paused, instead of jumping ahead.
+ * props.initialDone   steps already on the board when it appears (after seeking mid-slide)
  */
-export default function WhiteboardSlide({ slide, slideIndex, revealTarget, instant, onAllDone, speed = 1 }) {
+export default function WhiteboardSlide({ slide, slideIndex, revealTarget, instant, onAllDone, speed = 1, shown, initialDone = 0 }) {
   const steps = useMemo(() => buildSteps(slide), [slide]);
   // How many steps have FINISHED drawing (kept while paused, so Play continues from there).
-  const [doneCount, setDoneCount] = useState(0);
+  const [doneCount, setDoneCount] = useState(() => Math.min(initialDone, steps.length));
   const boardRef = useRef(null);
   const penRef = useRef(null);
 
@@ -49,7 +52,7 @@ export default function WhiteboardSlide({ slide, slideIndex, revealTarget, insta
     if (!instant) setDoneCount((c) => Math.max(c, Math.min(revealTarget, steps.length)));
   }
 
-  const target = instant ? steps.length : Math.min(revealTarget, steps.length);
+  const target = instant ? Math.min(shown ?? steps.length, steps.length) : Math.min(revealTarget, steps.length);
   const active = !instant && doneCount < target ? doneCount : -1; // step being drawn now, or -1
   const allVisible = instant || doneCount >= steps.length;
 
@@ -92,7 +95,7 @@ export default function WhiteboardSlide({ slide, slideIndex, revealTarget, insta
 
   // Each step reports "finished" with its own index, so a late or duplicate report is ignored.
   const finish = (i) => () => setDoneCount((c) => (c === i ? i + 1 : c));
-  const stateOf = (i) => (instant || i < doneCount ? "done" : i === active ? "active" : "hidden");
+  const stateOf = (i) => (instant ? (i < target ? "done" : "hidden") : i < doneCount ? "done" : i === active ? "active" : "hidden");
 
   const titleIndex = 0;
   const iconSteps = steps.map((s, i) => ({ ...s, i })).filter((s) => s.type === "icon");
