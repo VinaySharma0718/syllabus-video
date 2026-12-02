@@ -42,3 +42,7 @@ next-env.d.ts
 
 # the template with NO secrets is safe to commit
 !.env.example
+
+# files written by AI coding tools
+AGENTS.md
+CLAUDE.md

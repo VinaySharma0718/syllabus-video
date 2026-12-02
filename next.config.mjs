@@ -5,10 +5,6 @@
 const nextConfig = {
   // Don't advertise which framework we run ("X-Powered-By: Next.js").
   poweredByHeader: false,
-  experimental: {
-    // Kept from the original project setup (lets `next dev` keep AGENTS.md up to date).
-    agentFeedback: true,
-  },
   // cacheComponents is deliberately OFF. With it on, Next.js keeps recently visited pages
   // mounted-but-hidden in the background. LUMa doesn't use its caching features, and keeping
   // heavy pages (whiteboards, mind maps) alive made the app feel sluggish and glitchy.

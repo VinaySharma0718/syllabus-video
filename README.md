@@ -160,7 +160,6 @@ npm test                    # 25 unit tests: validators, file reading, guards (n
 node tests/live/api.mjs     # 46 API and security checks (app running; no AI quota used)
 node tests/live/e2e.mjs     # 34 browser checks in headless Chrome (app running; ~4 AI requests)
 ```
-See [docs/LEARNING-NOTES.md](docs/LEARNING-NOTES.md#6-testing) for what each test covers.
 
 ## Deployment
 
@@ -210,8 +209,7 @@ lib/
   supabase.js auth.js library.js history.js   Accounts and data (browser)
 supabase/              SQL: schema, security policies, allowance, hardening
 tests/                 Unit tests (npm test) and live API/browser tests (tests/live/)
-docs/                  Logo, screenshots, and LEARNING-NOTES.md (every file and decision explained)
-GUIDE.md               A stage-by-stage build walkthrough written for beginners
+docs/                  Logo and screenshots
 ```
 
 ## Usage limits
